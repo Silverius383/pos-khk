@@ -255,7 +255,7 @@ export default function ProductsClient({ initialProducts }: ProductsClientProps)
   };
 
   const categories = useMemo(
-    () => ["Semua", ...Array.from(new Set(products.map((p) => p.category).filter(Boolean)))],
+    () => ["Semua", ...Array.from(new Set(products.map((p) => p.category).filter(Boolean))).sort((a, b) => a.localeCompare(b))],
     [products]
   );
 

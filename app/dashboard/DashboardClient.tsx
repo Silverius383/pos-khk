@@ -156,7 +156,7 @@ export default function DashboardClient({ stats, lowStockProducts, recentTransac
   const expiredProds = lowStockProducts.filter((p) => isExpired(p.expired_date));
 
   const stockCategories = useMemo(
-    () => ["Semua", ...Array.from(new Set(lowStockProducts.map((p) => p.category).filter(Boolean)))],
+    () => ["Semua", ...Array.from(new Set(lowStockProducts.map((p) => p.category).filter(Boolean))).sort((a, b) => a.localeCompare(b))],
     [lowStockProducts]
   );
 

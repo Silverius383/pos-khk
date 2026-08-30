@@ -771,12 +771,13 @@ export default function TransactionsClient({ initialProducts }: TransactionsClie
   };
 
   // GoSend modal state
-  const [goSendModal, setGoSendModal] = useState(false);
+  const [goSendModal, setGoSendModal]   = useState(false);
+  const [cartCollapsed, setCartCollapsed] = useState(false);
 
   const hasGoSendInCart = cart.some((i) => i.product_id === GOSEND_ID);
 
   const categories = useMemo(
-    () => ["Semua", ...Array.from(new Set(products.map((p) => p.category).filter(Boolean)))],
+    () => ["Semua", ...Array.from(new Set(products.map((p) => p.category).filter(Boolean))).sort((a, b) => a.localeCompare(b))],
     [products]
   );
 
@@ -1083,7 +1084,7 @@ export default function TransactionsClient({ initialProducts }: TransactionsClie
       )}
 
       {/* ── DESKTOP layout ── */}
-      <div className="pos-layout">
+      <div className={`pos-layout${cartCollapsed ? " cart-hidden" : ""}`}>
         <div className="pos-products">
           <div className="search-wrap">
             <span className="search-icon"><SearchIcon /></span>
@@ -1223,14 +1224,37 @@ export default function TransactionsClient({ initialProducts }: TransactionsClie
 
         {/* Desktop cart panel */}
         <div className="cart-panel desktop-cart">
-          <div className="cart-header">
-            🛒 Keranjang
-            {cartCount > 0 && <span className="nav-badge" style={{ marginLeft: "8px" }}>{cartCount}</span>}
+          <div className="cart-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span>
+              🛒 Keranjang
+              {cartCount > 0 && <span className="nav-badge" style={{ marginLeft: "8px" }}>{cartCount}</span>}
+            </span>
+            <button
+              onClick={() => setCartCollapsed(true)}
+              title="Sembunyikan keranjang"
+              style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text3)", fontSize: "18px", lineHeight: 1, padding: "2px 4px" }}
+            >‹</button>
           </div>
           <CartItemsList />
           <CartFooter />
         </div>
       </div>
+
+      {/* Floating cart button — muncul saat cart disembunyikan */}
+      {cartCollapsed && (
+        <button className="cart-float-btn" onClick={() => setCartCollapsed(false)}>
+          <span style={{ fontSize: "20px" }}>🛒</span>
+          {cartCount > 0 && (
+            <span style={{
+              background: "#fff", color: "var(--primary)", borderRadius: "99px",
+              padding: "1px 6px", fontSize: "11px", fontWeight: 800,
+            }}>{cartCount}</span>
+          )}
+          <span style={{ fontSize: "10px", writingMode: "vertical-rl", textOrientation: "mixed" }}>
+            {formatRupiah(totalFinal)}
+          </span>
+        </button>
+      )}
 
       {/* ── MOBILE: sticky bar ── */}
       <div className="mobile-cart-bar" onClick={() => setSheetOpen(true)}>

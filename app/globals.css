@@ -797,17 +797,54 @@ tbody tr:hover { background: var(--bg); }
 @keyframes spin    { from { transform: rotate(0deg); }       to { transform: rotate(360deg); } }
 
 /* ─── Responsive ─────────────────────────────────────────────────────────── */
-@media (max-width: 768px) {
+
+/* Tablet portrait: sidebar auto-hide (768–1024px) */
+@media (max-width: 1024px) {
   .sidebar {
     position: fixed;
     left: 0; top: 0; bottom: 0;
     transform: translateX(-100%);
     z-index: 200;
   }
-
   .sidebar.open { transform: translateX(0); }
   .mobile-menu-btn { display: flex; }
+}
 
+/* Cart collapsed — produk full width */
+.pos-layout.cart-hidden {
+  grid-template-columns: 1fr;
+}
+.pos-layout.cart-hidden .desktop-cart {
+  display: none;
+}
+
+/* Floating cart button (kanan tengah, saat cart hidden) */
+.cart-float-btn {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 400;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: "12px 0 0 12px";
+  padding: 14px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: var(--shadow-lg);
+  border-radius: 12px 0 0 12px;
+  min-width: 52px;
+}
+.cart-float-btn:hover { background: var(--primary-dark); }
+
+@media (max-width: 768px) {
   .pos-layout { grid-template-columns: 1fr; height: auto; }
   .cart-panel { height: 400px; }
   .form-grid  { grid-template-columns: 1fr; }
