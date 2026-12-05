@@ -1,9 +1,9 @@
 // public/sw.js
-const CACHE_NAME = "khk-pos-v4";
+const CACHE_NAME = "khk-pos-v5";
 
 const PRECACHE_URLS = [
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
+  "/icons/icon-192.png?v=2",
+  "/icons/icon-512.png?v=2",
   "/khk.jpg",
 ];
 
