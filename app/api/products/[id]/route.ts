@@ -3,13 +3,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { generateNextSku } from "@/lib/sku";
 
-// Revalidate every page that shows the lowStockCount badge in the sidebar
+// Revalidate every page that shows the lowStockCount badge
 const revalidateAll = () => {
   revalidatePath("/dashboard");
   revalidatePath("/products");
   revalidatePath("/transactions");
-  revalidatePath("/expenses");
   revalidatePath("/reports");
 };
 
@@ -48,8 +48,15 @@ export async function PUT(
     const body = await request.json();
     const { name, category, buy_price, sell_price, stock, min_stock, expired_date } = body;
 
-    if (!name || !buy_price || !sell_price) {
-      return NextResponse.json({ success: false, error: "Nama, harga beli, dan harga jual wajib diisi" }, { status: 400 });
+    const buyPriceNum = Number(buy_price ?? 0);
+    const sellPriceNum = Number(sell_price ?? 0);
+
+    if (!name || !String(name).trim() || sellPriceNum <= 0 || Number.isNaN(buyPriceNum) || buyPriceNum < 0) {
+      return NextResponse.json({ success: false, error: "Nama produk dan harga jual wajib diisi" }, { status: 400 });
+    }
+
+    if (sellPriceNum < buyPriceNum) {
+      return NextResponse.json({ success: false, error: "Harga jual tidak boleh lebih rendah dari harga beli" }, { status: 400 });
     }
 
     const existing = await prisma.product.findFirst({ where: { id, deleted_at: null } });
@@ -57,13 +64,17 @@ export async function PUT(
       return NextResponse.json({ success: false, error: "Produk tidak ditemukan" }, { status: 404 });
     }
 
+    const resolvedCategory = (category || "").trim();
+    const resolvedSku = existing.sku || (await generateNextSku(prisma, resolvedCategory));
+
     const product = await prisma.product.update({
       where: { id },
       data: {
-        name,
-        category: category || "",
-        buy_price: parseInt(buy_price),
-        sell_price: parseInt(sell_price),
+        sku: resolvedSku,
+        name: String(name).trim(),
+        category: resolvedCategory,
+        buy_price: Math.round(buyPriceNum),
+        sell_price: Math.round(sellPriceNum),
         stock: parseInt(stock) || 0,
         min_stock: parseInt(min_stock) || 5,
         expired_date: expired_date ? new Date(expired_date) : null,

@@ -11,6 +11,7 @@ datasource db {
 
 model Product {
   id           String    @id @default(uuid())
+  sku          String?   @unique
   name         String
   category     String    @default("")
   buy_price    Int
@@ -50,6 +51,7 @@ model Transaction {
   // "individual" = perorangan / order personal
   buyer_type String  @default("walk_in")
   buyer_name String?                           // opsional, hanya untuk cafe / individual
+  due_date   DateTime?                         // jatuh tempo hutang
 
   created_at DateTime @default(now())
 
@@ -57,6 +59,7 @@ model Transaction {
 
   @@index([created_at])
   @@index([payment_status])
+  @@index([due_date])
   @@map("transactions")
 }
 

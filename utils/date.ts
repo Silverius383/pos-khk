@@ -1,11 +1,14 @@
 // utils/date.ts
-// Helper format tanggal Indonesia
+// Helper format tanggal Indonesia (WIB / Asia/Jakarta)
+
+const WIB_TZ = "Asia/Jakarta";
 
 export function formatDate(date: string | Date): string {
   return new Date(date).toLocaleDateString("id-ID", {
     day: "2-digit",
     month: "long",
     year: "numeric",
+    timeZone: WIB_TZ,
   });
 }
 
@@ -14,6 +17,7 @@ export function formatDateShort(date: string | Date): string {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: WIB_TZ,
   });
 }
 
@@ -24,38 +28,42 @@ export function formatDateTime(date: string | Date): string {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: WIB_TZ,
   });
 }
 
 export function formatDateForInput(date: string | Date): string {
-  return new Date(date).toISOString().split("T")[0];
+  return new Date(date).toLocaleDateString("en-CA", { timeZone: WIB_TZ });
 }
 
-export function todayISO(): string {
-  return new Date().toISOString().split("T")[0];
+export function todayISO(now: Date = new Date()): string {
+  return now.toLocaleDateString("en-CA", { timeZone: WIB_TZ });
 }
 
-export function currentMonth(): string {
-  return todayISO().slice(0, 7);
+export function currentMonth(now: Date = new Date()): string {
+  return todayISO(now).slice(0, 7);
+}
+
+export function wibDayStart(isoDate: string = todayISO()): Date {
+  return new Date(`${isoDate}T00:00:00.000+07:00`);
+}
+
+export function wibDayEnd(isoDate: string = todayISO()): Date {
+  return new Date(`${isoDate}T23:59:59.999+07:00`);
+}
+
+export function wibMonthStart(monthStr: string = currentMonth()): Date {
+  return new Date(`${monthStr}-01T00:00:00.000+07:00`);
 }
 
 export function isExpired(date: string | Date | null | undefined): boolean {
   if (!date) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return new Date(date) < today;
+  return new Date(date) < wibDayStart();
 }
 
 export function isNearExpiry(date: string | Date | null | undefined, days = 7): boolean {
   if (!date) return false;
-  const diff = (new Date(date).getTime() - Date.now()) / (1000 * 60 * 60 * 24);
+  const start = wibDayStart().getTime();
+  const diff = (new Date(date).getTime() - start) / (1000 * 60 * 60 * 24);
   return diff >= 0 && diff <= days;
-}
-
-export function monthLabel(monthStr: string): string {
-  const [year, month] = monthStr.split("-");
-  return new Date(parseInt(year), parseInt(month) - 1, 1).toLocaleDateString("id-ID", {
-    month: "long",
-    year: "numeric",
-  });
 }

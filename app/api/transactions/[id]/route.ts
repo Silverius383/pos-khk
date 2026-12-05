@@ -42,6 +42,10 @@ export async function PATCH(
       include: { items: true },
     });
 
+    revalidatePath("/dashboard");
+    revalidatePath("/hutang");
+    revalidatePath("/reports");
+
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     console.error("PATCH /api/transactions/[id] error:", error);
@@ -76,6 +80,7 @@ export async function PUT(
       cash_received,
       buyer_type,
       buyer_name,
+      due_date,
     } = body;
 
     const validMethods  = ["tunai", "transfer", "qris"];
@@ -90,13 +95,16 @@ export async function PUT(
     if (buyer_type && validBuyers.includes(buyer_type)) {
       updateData.buyer_type = buyer_type;
     }
-    // buyer_name hanya boleh diisi untuk non walk_in
     const resolvedBuyerType = (buyer_type && validBuyers.includes(buyer_type))
       ? buyer_type
       : existing.buyer_type;
-    updateData.buyer_name = resolvedBuyerType !== "walk_in" && buyer_name
-      ? buyer_name.trim() || null
-      : null;
+    const resolvedPayStatus = (payment_status && validStatuses.includes(payment_status))
+      ? payment_status
+      : existing.payment_status;
+    updateData.buyer_name =
+      (resolvedBuyerType !== "walk_in" || resolvedPayStatus === "pending") && buyer_name
+        ? buyer_name.trim() || null
+        : null;
 
     // Handle status change: pending → paid
     if (payment_status === "paid" && existing.payment_status === "pending") {
@@ -112,6 +120,9 @@ export async function PUT(
     if (cash_received !== undefined) {
       updateData.cash_received = cash_received || null;
     }
+    if (due_date !== undefined) {
+      updateData.due_date = due_date ? new Date(due_date) : null;
+    }
 
     const updated = await prisma.transaction.update({
       where: { id },
@@ -121,6 +132,7 @@ export async function PUT(
 
     revalidatePath("/reports");
     revalidatePath("/dashboard");
+    revalidatePath("/hutang");
 
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
@@ -173,6 +185,7 @@ export async function DELETE(
     revalidatePath("/dashboard");
     revalidatePath("/products");
     revalidatePath("/transactions");
+    revalidatePath("/hutang");
 
     return NextResponse.json({
       success: true,

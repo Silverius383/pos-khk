@@ -1,6 +1,7 @@
 // app/api/qris-notify/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/auth";
 
 // ── POST: Terima webhook dari MacroDroid / PayHook / app lainnya ──────────────
 export async function POST(request: NextRequest) {
@@ -43,6 +44,10 @@ export async function POST(request: NextRequest) {
 
 // ── GET: Polling dari browser ─────────────────────────────────────────────────
 export async function GET(request: NextRequest) {
+  if (!(await requireAuth())) {
+    return NextResponse.json({ found: false, error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const afterParam = searchParams.get("after");

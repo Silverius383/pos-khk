@@ -2,6 +2,7 @@
 
 export interface Product {
   id: string;
+  sku: string | null;
   name: string;
   category: string;
   buy_price: number;
@@ -24,11 +25,6 @@ export interface ProductFormData {
 }
 
 export type DiscountType = "none" | "percent" | "nominal";
-
-export interface DiscountInfo {
-  type: DiscountType;
-  value: number;
-}
 
 export type PaymentMethod = "tunai" | "transfer" | "qris";
 
@@ -64,6 +60,7 @@ export interface Transaction {
   paid_at: string | null;
   buyer_type: BuyerType;
   buyer_name: string | null;
+  due_date: string | null;
   // ────────────────────────────────────────────────────────────────────────────
   created_at: string;
   items: TransactionItem[];
@@ -77,12 +74,6 @@ export interface Expense {
   created_at: string;
 }
 
-export interface ExpenseFormData {
-  name: string;
-  amount: number;
-  category: string;
-}
-
 export interface CartItem {
   product_id: string;
   product_name: string;
@@ -94,10 +85,4 @@ export interface CartItem {
   discount_value: number;
   discount_amount: number;
   final_price: number;
-}
-
-export interface ApiResponse<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: string;
 }

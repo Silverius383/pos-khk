@@ -1,46 +1,45 @@
 // components/layout/AppLayout.tsx
 "use client";
 
-import { useState } from "react";
+import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
-import { MenuIcon } from "@/components/ui/Icons";
 
 interface AppLayoutProps {
   children: React.ReactNode;
-  title: string;
   lowStockCount?: number;
 }
 
-export default function AppLayout({ children, title, lowStockCount }: AppLayoutProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+const FULL_HEIGHT_ROUTES = ["/transactions", "/products", "/hutang"];
 
-  const now = new Date().toLocaleDateString("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+export default function AppLayout({
+  children,
+  lowStockCount = 0,
+}: AppLayoutProps) {
+  const pathname = usePathname();
+  const fullHeight = FULL_HEIGHT_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(route + "/")
+  );
 
   return (
-    <div className="app-layout">
-      <Sidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        lowStockCount={lowStockCount}
-      />
+    <div className="frost-canvas min-h-dvh text-ink">
+      <Sidebar lowStockCount={lowStockCount} />
 
-      <main className="main-content">
-        <div className="topbar">
-          <button
-            className="mobile-menu-btn"
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-          >
-            <MenuIcon />
-          </button>
-          <div className="topbar-title">{title}</div>
-          <div className="topbar-date">{now}</div>
+      <main
+        className={`min-[900px]:pl-[88px] ${
+          fullHeight
+            ? "min-[900px]:h-dvh min-[900px]:overflow-hidden"
+            : ""
+        }`}
+      >
+        <div
+          className={`mx-auto w-full pb-[154px] min-[900px]:pb-0 ${
+            fullHeight
+              ? "min-[900px]:h-full min-[900px]:overflow-hidden"
+              : "max-w-[1280px]"
+          }`}
+        >
+          {children}
         </div>
-
-        <div className="page-content">{children}</div>
       </main>
     </div>
   );

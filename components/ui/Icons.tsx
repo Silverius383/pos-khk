@@ -1,124 +1,194 @@
 // components/ui/Icons.tsx
-interface IconProps { size?: number; }
+interface IconProps {
+  size?: number;
+  className?: string;
+}
 
-export const DashboardIcon = ({ size = 20 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
-    <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+export const HomeIcon = ({ size = 21, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 10.4 12 3l9 7.4V21H3z" />
+    <path d="M9.5 21v-6h5v6" />
   </svg>
 );
 
-export const CartIcon = ({ size = 20 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
-    <line x1="3" y1="6" x2="21" y2="6"/>
-    <path d="M16 10a4 4 0 0 1-8 0"/>
+export const CartIcon = ({ size = 21, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 4h2.2l2.4 11.2a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.2L21 8H6.2" />
+    <circle cx="9.5" cy="20" r="1.2" />
+    <circle cx="18" cy="20" r="1.2" />
   </svg>
 );
 
-export const ProductIcon = ({ size = 20 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-    <polyline points="3.27,6.96 12,12.01 20.73,6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
+export const ProductIcon = ({ size = 21, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m12 3 8 4.2v9.6L12 21l-8-4.2V7.2z" />
+    <path d="m4 7.2 8 4.3 8-4.3M12 11.5V21M8 5.3l8 4.2" />
   </svg>
 );
 
-export const RestockIcon = ({ size = 20 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-    <polyline points="3.27,6.96 12,12.01 20.73,6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
-    <line x1="12" y1="6" x2="12" y2="10"/><line x1="10" y1="8" x2="14" y2="8"/>
+export const DebtIcon = ({ size = 21, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H19v3" />
+    <path d="M3 7.5V18a2 2 0 0 0 2 2h16V8H5.5A2.5 2.5 0 0 1 3 7.5Z" />
+    <path d="M16 13h3" />
   </svg>
 );
 
-export const ExpenseIcon = ({ size = 20 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <line x1="12" y1="1" x2="12" y2="23"/>
-    <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+export const ReportIcon = ({ size = 21, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 20V4" />
+    <path d="M4 20h16" />
+    <path d="M8 17v-5M12.5 17V8M17 17v-8" />
   </svg>
 );
 
-export const ReportIcon = ({ size = 20 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-    <polyline points="14,2 14,8 20,8"/>
-    <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
-    <line x1="10" y1="9" x2="8" y2="9"/>
+export const SearchIcon = ({ size = 18, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.6-3.6" />
   </svg>
 );
 
-export const LogoutIcon = ({ size = 20 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-    <polyline points="16,17 21,12 16,7"/><line x1="21" y1="12" x2="9" y2="12"/>
+export const PlusIcon = ({ size = 18, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+    <path d="M12 5v14M5 12h14" />
   </svg>
 );
 
-export const PlusIcon = ({ size = 18 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+export const MinusIcon = ({ size = 18, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+    <path d="M5 12h14" />
   </svg>
 );
 
-export const EditIcon = ({ size = 16 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+export const ArrowRightIcon = ({ size = 18, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M5 12h14M13 6l6 6-6 6" />
   </svg>
 );
 
-export const TrashIcon = ({ size = 16 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <polyline points="3,6 5,6 21,6"/>
-    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+export const ChevronIcon = ({ size = 16, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m6 9 6 6 6-6" />
   </svg>
 );
 
-export const XIcon = ({ size = 20 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+export const BellIcon = ({ size = 20, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6" />
+    <path d="M10.5 21a2 2 0 0 0 3 0" />
   </svg>
 );
 
-export const CheckIcon = ({ size = 16 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-    <polyline points="20,6 9,17 4,12"/>
+export const TrashIcon = ({ size = 16, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
   </svg>
 );
 
-export const WarningIcon = ({ size = 18 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-    <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+export const EditIcon = ({ size = 16, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
   </svg>
 );
 
-export const SearchIcon = ({ size = 18 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+export const CheckIcon = ({ size = 18, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m4 12.5 5 5L20 6.5" />
   </svg>
 );
 
-export const SnowflakeIcon = ({ size = 28 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <line x1="12" y1="2" x2="12" y2="22"/>
-    <path d="M17 7l-5-5-5 5"/><path d="M17 17l-5 5-5-5"/>
-    <line x1="2" y1="12" x2="22" y2="12"/>
-    <path d="M7 7l-5 5 5 5"/><path d="M17 7l5 5-5 5"/>
+export const XIcon = ({ size = 18, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+    <path d="M18 6 6 18M6 6l12 12" />
   </svg>
 );
 
-export const MenuIcon = ({ size = 24 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <line x1="3" y1="12" x2="21" y2="12"/>
-    <line x1="3" y1="6" x2="21" y2="6"/>
-    <line x1="3" y1="18" x2="21" y2="18"/>
+export const ReceiptIcon = ({ size = 18, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M5 3h14v18l-2.3-1.6L14.4 21l-2.4-1.6L9.6 21l-2.3-1.6L5 21z" />
+    <path d="M9 8h6M9 12h6" />
   </svg>
 );
 
-export const DebtIcon = ({ size = 20 }: IconProps) => (
-  <svg width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <circle cx="12" cy="12" r="10"/>
-    <polyline points="12,6 12,12 16,14"/>
+export const WarningIcon = ({ size = 18, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 3 2.8 19h18.4z" />
+    <path d="M12 9v5M12 17.2v.1" />
+  </svg>
+);
+
+export const ClockIcon = ({ size = 16, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3.5 2" />
+  </svg>
+);
+
+export const CashIcon = ({ size = 19, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="2.5" y="6" width="19" height="12" rx="2" />
+    <circle cx="12" cy="12" r="2.5" />
+    <path d="M6 9v.1M18 15v.1" />
+  </svg>
+);
+
+export const QrIcon = ({ size = 19, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="7" height="7" rx="1.2" />
+    <rect x="14" y="3" width="7" height="7" rx="1.2" />
+    <rect x="3" y="14" width="7" height="7" rx="1.2" />
+    <path d="M14 14h3v3h-3zM20 14v.1M20 20v.1M14 20v.1M17 20v.1" />
+  </svg>
+);
+
+export const TransferIcon = ({ size = 19, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 8h13M14 4l4 4-4 4" />
+    <path d="M20 16H7M10 12l-4 4 4 4" />
+  </svg>
+);
+
+export const LockIcon = ({ size = 19, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="4" y="10" width="16" height="11" rx="2.5" />
+    <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2.5" />
+  </svg>
+);
+
+export const PrinterIcon = ({ size = 17, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+    <rect x="6" y="14" width="12" height="7" rx="1" />
+  </svg>
+);
+
+export const CopyIcon = ({ size = 16, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="9" y="9" width="12" height="12" rx="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </svg>
+);
+
+export const TruckIcon = ({ size = 17, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 6h11v10H3zM14 9h4l3 3v4h-7z" />
+    <circle cx="7.5" cy="18" r="2" />
+    <circle cx="17.5" cy="18" r="2" />
+  </svg>
+);
+
+export const TagIcon = ({ size = 15, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+    <circle cx="7" cy="7" r="1.2" />
+  </svg>
+);
+
+export const RefreshIcon = ({ size = 16, className }: IconProps) => (
+  <svg width={size} height={size} className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+    <path d="M21 3v6h-6" />
   </svg>
 );

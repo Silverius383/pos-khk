@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { calculateDiscountAmount, calculateFinalPrice } from "@/utils/currency";
 import { revalidatePath } from "next/cache";
+import { defaultDueDate } from "@/lib/sku";
 
 const MAX_LIMIT = 500;
 
@@ -57,6 +58,7 @@ export async function POST(request: NextRequest) {
       payment_status = "paid",
       buyer_type     = "walk_in",
       buyer_name,
+      due_date,
     } = body;
 
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -72,7 +74,9 @@ export async function POST(request: NextRequest) {
     const payStatus = validStatuses.includes(payment_status) ? payment_status : "paid";
 
     const resolvedBuyerName =
-      buyerType !== "walk_in" && buyer_name ? buyer_name.trim() || null : null;
+      (buyerType !== "walk_in" || payStatus === "pending") && buyer_name
+        ? buyer_name.trim() || null
+        : null;
 
     // Validasi setiap item sebelum masuk DB transaction
     for (const item of items) {
@@ -152,6 +156,13 @@ export async function POST(request: NextRequest) {
         });
       }
 
+      const resolvedDueDate =
+        payStatus === "pending"
+          ? due_date
+            ? new Date(due_date)
+            : defaultDueDate()
+          : null;
+
       const newTransaction = await tx.transaction.create({
         data: {
           total_amount:    totalAmount,
@@ -163,22 +174,30 @@ export async function POST(request: NextRequest) {
           paid_at:         payStatus === "paid" ? new Date() : null,
           buyer_type:      buyerType,
           buyer_name:      resolvedBuyerName,
+          due_date:        resolvedDueDate,
           items: { create: itemsData },
         },
         include: { items: true },
       });
 
-      // Stok hanya dikurangi untuk produk nyata (bukan GoSend)
-      await Promise.all(
-        items
-          .filter((item: { product_id: string }) => item.product_id !== "__gosend__")
-          .map((item: { product_id: string; quantity: number }) =>
-            tx.product.update({
-              where: { id: item.product_id },
-              data:  { stock: { decrement: item.quantity } },
-            })
-          )
-      );
+      // Kurangi stok secara atomik dengan syarat stock >= quantity agar tidak minus saat race condition
+      for (const item of items) {
+        if (item.product_id === "__gosend__") continue;
+        const product = productMap.get(item.product_id);
+        const res = await tx.product.updateMany({
+          where: {
+            id: item.product_id,
+            deleted_at: null,
+            stock: { gte: item.quantity },
+          },
+          data: { stock: { decrement: item.quantity } },
+        });
+        if (res.count === 0) {
+          throw new Error(
+            `Stok ${product?.name || "produk"} tidak cukup untuk jumlah ${item.quantity}`
+          );
+        }
+      }
 
       return newTransaction;
     });
@@ -186,6 +205,8 @@ export async function POST(request: NextRequest) {
     revalidatePath("/dashboard");
     revalidatePath("/reports");
     revalidatePath("/products");
+    revalidatePath("/hutang");
+    revalidatePath("/transactions");
 
     return NextResponse.json({ success: true, data: transaction }, { status: 201 });
   } catch (error) {

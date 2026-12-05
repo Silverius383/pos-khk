@@ -15,7 +15,7 @@ export async function PATCH(
   try {
     const { id } = await params;
     const body = await request.json();
-    const { qty, type = "increment", reason } = body;
+    const { qty, type = "increment", reason, expired_date } = body;
 
     if (!qty || typeof qty !== "number" || !Number.isInteger(qty) || qty <= 0) {
       return NextResponse.json({ success: false, error: "Jumlah restock harus berupa bilangan bulat lebih dari 0" }, { status: 400 });
@@ -44,13 +44,15 @@ export async function PATCH(
         stock: type === "increment"
           ? { increment: qty }
           : { decrement: qty },
+        ...(type === "increment" && expired_date !== undefined
+          ? { expired_date: expired_date ? new Date(expired_date) : null }
+          : {}),
       },
     });
 
     revalidatePath("/dashboard");
     revalidatePath("/products");
     revalidatePath("/transactions");
-    revalidatePath("/restock");
 
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {

@@ -44,14 +44,18 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { name, amount, category } = body;
 
-    if (!name || !amount) {
-      return NextResponse.json({ success: false, error: "Keterangan dan jumlah wajib diisi" }, { status: 400 });
+    const amountNum = Number(amount);
+    if (!name || !String(name).trim() || !Number.isFinite(amountNum) || amountNum <= 0) {
+      return NextResponse.json(
+        { success: false, error: "Keterangan dan nominal biaya (> 0) wajib diisi" },
+        { status: 400 }
+      );
     }
 
     const expense = await prisma.expense.create({
       data: {
-        name,
-        amount: parseInt(amount),
+        name: String(name).trim(),
+        amount: Math.round(amountNum),
         category: category || "Operasional",
       },
     });

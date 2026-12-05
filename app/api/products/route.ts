@@ -1,7 +1,9 @@
 // app/api/products/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { generateNextSku } from "@/lib/sku";
 
 // GET /api/products - Ambil semua produk
 export async function GET(request: NextRequest) {
@@ -16,13 +18,20 @@ export async function GET(request: NextRequest) {
 
     const products = await prisma.product.findMany({
       where: {
-        deleted_at: null, 
+        deleted_at: null,
         AND: [
-          search ? { name: { contains: search, mode: "insensitive" } } : {},
+          search
+            ? {
+                OR: [
+                  { name: { contains: search, mode: "insensitive" } },
+                  { sku: { contains: search, mode: "insensitive" } },
+                ],
+              }
+            : {},
           category && category !== "Semua" ? { category } : {},
         ],
       },
-      orderBy: { name: "asc" },
+      orderBy: [{ stock: "asc" }, { name: "asc" }],
     });
 
     return NextResponse.json({ success: true, data: products });
@@ -42,25 +51,36 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { name, category, buy_price, sell_price, stock, min_stock, expired_date } = body;
 
-    if (!name || !buy_price || !sell_price) {
-      return NextResponse.json({ success: false, error: "Nama, harga beli, dan harga jual wajib diisi" }, { status: 400 });
+    const buyPriceNum = Number(buy_price ?? 0);
+    const sellPriceNum = Number(sell_price ?? 0);
+
+    if (!name || !String(name).trim() || sellPriceNum <= 0 || Number.isNaN(buyPriceNum) || buyPriceNum < 0) {
+      return NextResponse.json({ success: false, error: "Nama produk dan harga jual wajib diisi" }, { status: 400 });
     }
 
-    if (sell_price < buy_price) {
+    if (sellPriceNum < buyPriceNum) {
       return NextResponse.json({ success: false, error: "Harga jual tidak boleh lebih rendah dari harga beli" }, { status: 400 });
     }
 
+    const resolvedCategory = (category || "").trim();
+    const sku = await generateNextSku(prisma, resolvedCategory);
+
     const product = await prisma.product.create({
       data: {
-        name,
-        category: category || "",
-        buy_price: parseInt(buy_price),
-        sell_price: parseInt(sell_price),
+        sku,
+        name: String(name).trim(),
+        category: resolvedCategory,
+        buy_price: Math.round(buyPriceNum),
+        sell_price: Math.round(sellPriceNum),
         stock: parseInt(stock) || 0,
         min_stock: parseInt(min_stock) || 5,
         expired_date: expired_date ? new Date(expired_date) : null,
       },
     });
+
+    revalidatePath("/dashboard");
+    revalidatePath("/products");
+    revalidatePath("/transactions");
 
     return NextResponse.json({ success: true, data: product }, { status: 201 });
   } catch (error) {
