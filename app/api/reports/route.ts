@@ -4,8 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { wibDayStart, wibDayEnd } from "@/utils/date";
 
-const MAX_TX_LIMIT = 500;
-
 export async function GET(request: NextRequest) {
   if (!(await requireAuth())) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
@@ -36,7 +34,6 @@ export async function GET(request: NextRequest) {
           debt_payments: { orderBy: { created_at: "asc" } },
         },
         orderBy: { created_at: "desc" },
-        take: MAX_TX_LIMIT,
       }),
       prisma.expense.findMany({
         where: { created_at: dateFilter },

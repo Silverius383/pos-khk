@@ -1,16 +1,11 @@
 // app/hutang/page.tsx
 export const dynamic = "force-dynamic";
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { wibMonthStart } from "@/utils/date";
 import HutangClient from "./HutangClient";
 
 export default async function HutangPage() {
-  const session = await getSession();
-  if (!session.isLoggedIn) redirect("/login");
-
   const monthStart = wibMonthStart();
 
   try {

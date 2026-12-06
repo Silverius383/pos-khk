@@ -5,42 +5,6 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { generateNextSku } from "@/lib/sku";
 
-// GET /api/products - Ambil semua produk
-export async function GET(request: NextRequest) {
-  if (!(await requireAuth())) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    const { searchParams } = new URL(request.url);
-    const search = searchParams.get("search") || "";
-    const category = searchParams.get("category") || "";
-
-    const products = await prisma.product.findMany({
-      where: {
-        deleted_at: null,
-        AND: [
-          search
-            ? {
-                OR: [
-                  { name: { contains: search, mode: "insensitive" } },
-                  { sku: { contains: search, mode: "insensitive" } },
-                ],
-              }
-            : {},
-          category && category !== "Semua" ? { category } : {},
-        ],
-      },
-      orderBy: [{ stock: "asc" }, { name: "asc" }],
-    });
-
-    return NextResponse.json({ success: true, data: products });
-  } catch (error) {
-    console.error("GET /api/products error:", error);
-    return NextResponse.json({ success: false, error: "Gagal mengambil data produk" }, { status: 500 });
-  }
-}
-
 // POST /api/products - Tambah produk baru
 export async function POST(request: NextRequest) {
   if (!(await requireAuth())) {
@@ -65,6 +29,18 @@ export async function POST(request: NextRequest) {
     const resolvedCategory = (category || "").trim();
     const sku = await generateNextSku(prisma, resolvedCategory);
 
+    const parsedStock = Number(stock);
+    const resolvedStock = Number.isInteger(parsedStock) && parsedStock >= 0 ? parsedStock : 0;
+    const parsedMinStock = Number(min_stock);
+    const resolvedMinStock =
+      min_stock !== "" &&
+      min_stock !== null &&
+      min_stock !== undefined &&
+      Number.isInteger(parsedMinStock) &&
+      parsedMinStock >= 0
+        ? parsedMinStock
+        : 5;
+
     const product = await prisma.product.create({
       data: {
         sku,
@@ -72,8 +48,8 @@ export async function POST(request: NextRequest) {
         category: resolvedCategory,
         buy_price: Math.round(buyPriceNum),
         sell_price: Math.round(sellPriceNum),
-        stock: parseInt(stock) || 0,
-        min_stock: parseInt(min_stock) || 5,
+        stock: resolvedStock,
+        min_stock: resolvedMinStock,
         expired_date: expired_date ? new Date(expired_date) : null,
       },
     });

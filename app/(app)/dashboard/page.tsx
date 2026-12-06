@@ -1,22 +1,20 @@
 // app/dashboard/page.tsx
 export const dynamic = "force-dynamic";
-import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import DashboardClient from "./DashboardClient";
 import { STOCK_PURCHASE_CATEGORY } from "@/lib/constants";
 import { isOverdueDebt } from "@/lib/sku";
-import { getRemainingDebt } from "@/lib/debt";
-import { isExpired, isNearExpiry, wibDayStart } from "@/utils/date";
+import { accumulatePaymentBreakdown, getRemainingDebt } from "@/lib/debt";
+import { isExpired, isNearExpiry, todayISO, wibDayStart } from "@/utils/date";
 import Link from "next/link";
 
 export default async function DashboardPage() {
-  const session = await getSession();
-  if (!session.isLoggedIn) redirect("/login");
-
   const now = new Date();
   const todayStart = wibDayStart();
   const yesterdayStart = new Date(todayStart.getTime() - 24 * 60 * 60 * 1000);
+  const trend14StartDate = new Date(now);
+  trend14StartDate.setDate(trend14StartDate.getDate() - 13);
+  const trend14Start = wibDayStart(todayISO(trend14StartDate));
 
   try {
     const [
@@ -28,7 +26,10 @@ export default async function DashboardPage() {
       pendingDebts,
       salesTrendRaw,
     ] = await Promise.all([
-      prisma.transaction.findMany({ where: { created_at: { gte: todayStart } } }),
+      prisma.transaction.findMany({
+        where: { created_at: { gte: todayStart } },
+        include: { debt_payments: { select: { amount: true, payment_method: true } } },
+      }),
       prisma.transaction.findMany({
         where: { created_at: { gte: yesterdayStart, lt: todayStart } },
       }),
@@ -61,7 +62,7 @@ export default async function DashboardPage() {
           CAST(SUM(total_amount) AS BIGINT) AS total,
           CAST(COUNT(*) AS INTEGER) AS count
         FROM transactions
-        WHERE created_at >= NOW() - INTERVAL '14 days'
+        WHERE created_at >= ${trend14Start}
         GROUP BY TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD')
         ORDER BY date ASC
       `,
@@ -80,18 +81,7 @@ export default async function DashboardPage() {
     const yesterdaySales = yesterdayTx.reduce((s, t) => s + t.total_amount, 0);
 
     // Breakdown metode bayar hari ini
-    const payBreakdown = { tunai: 0, qris: 0, transfer: 0, hutang: 0 };
-    for (const tx of todayTx) {
-      if (tx.payment_status === "pending") {
-        payBreakdown.hutang += tx.total_amount;
-      } else if (tx.payment_method === "qris") {
-        payBreakdown.qris += tx.total_amount;
-      } else if (tx.payment_method === "transfer") {
-        payBreakdown.transfer += tx.total_amount;
-      } else {
-        payBreakdown.tunai += tx.total_amount;
-      }
-    }
+    const payBreakdown = accumulatePaymentBreakdown(todayTx);
 
     const overdueDebts = pendingDebts.filter((d) => isOverdueDebt(d, now));
     const debtCustomerSet = new Set(

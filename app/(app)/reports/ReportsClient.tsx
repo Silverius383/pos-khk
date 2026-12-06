@@ -1,18 +1,17 @@
 // app/reports/ReportsClient.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BuyerType, DailyClosing, Expense, PaymentMethod, PaymentStatus, Transaction } from "@/types";
+import { BuyerType, Expense, PaymentMethod, PaymentStatus, Transaction } from "@/types";
 import { formatRupiah } from "@/utils/currency";
-import { currentMonth, formatDateForInput, formatDateShort, formatDateTime, todayISO } from "@/utils/date";
+import { currentMonth, formatDateForInput, formatDateTime, todayISO } from "@/utils/date";
 import { printViaRawBT } from "@/utils/printReceipt";
 import { buildReportCsv, downloadCsv } from "@/utils/exportCsv";
-import { getPaidAmount, getRemainingDebt } from "@/lib/debt";
+import { accumulatePaymentBreakdown, getPaidAmount, getRemainingDebt } from "@/lib/debt";
 import {
-  BUYER_TYPES,
-  EXPENSE_CATEGORIES,
-  PAYMENT_METHODS,
+  BUYER_TYPE_LABELS,
+  PAYMENT_METHOD_LABELS,
   STOCK_PURCHASE_CATEGORY,
 } from "@/lib/constants";
 import Modal from "@/components/ui/Modal";
@@ -20,6 +19,9 @@ import LunasModal from "@/components/ui/LunasModal";
 import ReceiptDetailModal from "@/components/ui/ReceiptDetailModal";
 import Toast from "@/components/ui/Toast";
 import SalesBarChart, { SalesBarPoint } from "@/components/ui/SalesBarChart";
+import AddExpenseModal from "./AddExpenseModal";
+import EditTxModal from "./EditTxModal";
+import DailyClosingModal from "./DailyClosingModal";
 import {
   CashIcon,
   DownloadIcon,
@@ -39,18 +41,6 @@ interface ReportsClientProps {
 }
 
 type PeriodPreset = "today" | "week" | "month" | "custom";
-
-const PAY_LABEL: Record<string, string> = {
-  tunai: "Tunai",
-  qris: "QRIS",
-  transfer: "Transfer",
-};
-
-const BUYER_LABEL: Record<string, string> = {
-  walk_in: "Toko",
-  cafe: "Kafe",
-  individual: "Perorangan",
-};
 
 export default function ReportsClient({
   initialTransactions,
@@ -136,19 +126,8 @@ export default function ReportsClient({
     const netAfterStock = netProfit - stockPurchase;
     const margin = revenue > 0 ? Math.round((netProfit / revenue) * 1000) / 10 : 0;
 
-    // Payment method breakdown
-    const methods = { tunai: 0, qris: 0, transfer: 0, hutang: 0 };
-    for (const tx of transactions) {
-      if (tx.payment_status === "pending") {
-        methods.hutang += tx.total_amount;
-      } else if (tx.payment_method === "qris") {
-        methods.qris += tx.total_amount;
-      } else if (tx.payment_method === "transfer") {
-        methods.transfer += tx.total_amount;
-      } else {
-        methods.tunai += tx.total_amount;
-      }
-    }
+    // Payment method breakdown (splits partial debt payments across methods)
+    const methods = accumulatePaymentBreakdown(transactions);
 
     // Top 10 Products
     const prodMap = new Map<string, { name: string; qty: number; revenue: number }>();
@@ -581,14 +560,14 @@ export default function ReportsClient({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-semibold text-ink">
-                      {tx.buyer_name?.trim() || BUYER_LABEL[tx.buyer_type] || "Toko"} ·{" "}
+                      {tx.buyer_name?.trim() || BUYER_TYPE_LABELS[tx.buyer_type] || "Toko"} ·{" "}
                       {tx.items.length} item
                     </span>
                     <span className="block text-[11px] text-mut">
                       {formatDateTime(tx.created_at)} ·{" "}
                       {tx.payment_status === "pending"
                         ? "Hutang"
-                        : PAY_LABEL[tx.payment_method] ?? "Tunai"}
+                        : PAYMENT_METHOD_LABELS[tx.payment_method] ?? "Tunai"}
                     </span>
                   </span>
                   <span className="block text-right">
@@ -826,543 +805,5 @@ export default function ReportsClient({
         />
       )}
     </div>
-  );
-}
-
-function AddExpenseModal({
-  onAdded,
-  onClose,
-}: {
-  onAdded: (exp: Expense) => void;
-  onClose: () => void;
-}) {
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState<string>("Operasional");
-  const [amountInput, setAmountInput] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [err, setErr] = useState("");
-
-  const numericAmount = parseInt(amountInput.replace(/\D/g, ""), 10) || 0;
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || numericAmount <= 0) {
-      setErr("Keterangan dan nominal biaya wajib diisi");
-      return;
-    }
-    setSaving(true);
-    setErr("");
-    try {
-      const res = await fetch("/api/expenses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          amount: numericAmount,
-          category,
-        }),
-      });
-      const data = await res.json();
-      if (!data.success) {
-        setErr(data.error || "Gagal menyimpan biaya");
-        return;
-      }
-      onAdded(data.data);
-    } catch {
-      setErr("Gagal menghubungi server");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal
-      title="Catat Biaya Operasional"
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="chip" onClick={onClose} disabled={saving}>
-            Batal
-          </button>
-          <button
-            type="submit"
-            form="expense-form"
-            className="btn-lime !min-h-[44px]"
-            disabled={saving}
-          >
-            {saving ? "Menyimpan..." : "Simpan biaya"}
-          </button>
-        </>
-      }
-    >
-      <form id="expense-form" onSubmit={submit} className="space-y-3.5">
-        {err && (
-          <div role="alert" className="rounded-xl bg-[#FBE7E5] px-3 py-2 text-[12.5px] font-semibold text-danger">
-            {err}
-          </div>
-        )}
-
-        <div>
-          <label htmlFor="exp-name" className="block text-[12px] font-semibold text-mut">
-            Keterangan *
-          </label>
-          <input
-            id="exp-name"
-            type="text"
-            required
-            className="field-input mt-1"
-            placeholder="Contoh: Listrik freezer bulan ini"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoFocus
-          />
-        </div>
-
-        <div>
-          <label htmlFor="exp-cat" className="block text-[12px] font-semibold text-mut">
-            Kategori
-          </label>
-          <select
-            id="exp-cat"
-            className="field-input mt-1"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-          >
-            {EXPENSE_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor="exp-amt" className="block text-[12px] font-semibold text-mut">
-            Nominal (Rp) *
-          </label>
-          <div className="relative mt-1">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-bold text-mut">
-              Rp
-            </span>
-            <input
-              id="exp-amt"
-              type="text"
-              inputMode="numeric"
-              className="field-input money pl-9 text-right font-bold"
-              placeholder="0"
-              value={amountInput}
-              onChange={(e) => {
-                const raw = e.target.value.replace(/\D/g, "");
-                setAmountInput(raw ? parseInt(raw, 10).toLocaleString("id-ID") : "");
-              }}
-            />
-          </div>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-function EditTxModal({
-  tx,
-  processing,
-  onSave,
-  onClose,
-}: {
-  tx: Transaction;
-  processing: boolean;
-  onSave: (payload: {
-    payment_method: PaymentMethod;
-    payment_status: PaymentStatus;
-    buyer_type: BuyerType;
-    buyer_name: string;
-    cash_received: number | null;
-  }) => void;
-  onClose: () => void;
-}) {
-  const [buyerType, setBuyerType] = useState<BuyerType>(tx.buyer_type);
-  const [buyerName, setBuyerName] = useState(tx.buyer_name || "");
-  const [payMethod, setPayMethod] = useState<PaymentMethod>(tx.payment_method);
-  const [payStatus, setPayStatus] = useState<PaymentStatus>(tx.payment_status);
-
-  return (
-    <Modal
-      title="Edit Transaksi"
-      subtitle={formatDateTime(tx.created_at)}
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="chip" onClick={onClose} disabled={processing}>
-            Batal
-          </button>
-          <button
-            type="button"
-            className="btn-lime !min-h-[44px]"
-            disabled={processing}
-            onClick={() =>
-              onSave({
-                payment_method: payMethod,
-                payment_status: payStatus,
-                buyer_type: buyerType,
-                buyer_name: buyerName,
-                cash_received: payMethod === "tunai" ? tx.cash_received : null,
-              })
-            }
-          >
-            {processing ? "Menyimpan..." : "Simpan perubahan"}
-          </button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <div>
-          <p className="text-[12px] font-semibold text-mut">Tipe pembeli</p>
-          <div className="seg-buyer mt-1.5">
-            {BUYER_TYPES.map((b) => (
-              <button
-                key={b.value}
-                type="button"
-                className={buyerType === b.value ? "active" : ""}
-                onClick={() => setBuyerType(b.value)}
-              >
-                {b.shortLabel}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {(buyerType !== "walk_in" || payStatus === "pending") && (
-          <div>
-            <label htmlFor="edit-buyer-name" className="block text-[12px] font-semibold text-mut">
-              Nama pembeli
-            </label>
-            <input
-              id="edit-buyer-name"
-              type="text"
-              className="field-input mt-1"
-              value={buyerName}
-              onChange={(e) => setBuyerName(e.target.value)}
-            />
-          </div>
-        )}
-
-        <div>
-          <p className="text-[12px] font-semibold text-mut">Status pembayaran</p>
-          <div className="seg-buyer mt-1.5 !grid-cols-2">
-            <button
-              type="button"
-              className={payStatus === "paid" ? "active" : ""}
-              onClick={() => setPayStatus("paid")}
-            >
-              Lunas
-            </button>
-            <button
-              type="button"
-              className={payStatus === "pending" ? "active" : ""}
-              onClick={() => setPayStatus("pending")}
-            >
-              Hutang
-            </button>
-          </div>
-        </div>
-
-        {payStatus === "paid" && (
-          <div>
-            <p className="text-[12px] font-semibold text-mut">Metode bayar</p>
-            <div className="mt-1.5 grid grid-cols-3 gap-2">
-              {PAYMENT_METHODS.map((m) => (
-                <button
-                  key={m.value}
-                  type="button"
-                  className={`pay-method justify-center ${
-                    payMethod === m.value ? "active" : ""
-                  }`}
-                  onClick={() => setPayMethod(m.value)}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
-function DailyClosingModal({
-  onSaved,
-  onClose,
-}: {
-  onSaved: (message: string) => void;
-  onClose: () => void;
-}) {
-  const [date, setDate] = useState(todayISO);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [summary, setSummary] = useState({ cash_sales: 0, debt_cash: 0, cash_expenses: 0 });
-  const [recent, setRecent] = useState<DailyClosing[]>([]);
-  const [openingInput, setOpeningInput] = useState("0");
-  const [actualInput, setActualInput] = useState("");
-  const [note, setNote] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      setLoading(true);
-      setError("");
-      try {
-        const res = await fetch(`/api/daily-closing?date=${encodeURIComponent(date)}`);
-        const data = await res.json();
-        if (!active) return;
-        if (!data.success) {
-          setError(data.error || "Gagal memuat data tutup kasir");
-          return;
-        }
-        setSummary(data.data.summary);
-        setRecent(data.data.recent || []);
-        const existing: DailyClosing | null = data.data.existing;
-        if (existing) {
-          setOpeningInput(existing.opening_cash.toLocaleString("id-ID"));
-          setActualInput(existing.actual_cash.toLocaleString("id-ID"));
-          setNote(existing.note || "");
-        } else {
-          setOpeningInput("0");
-          setActualInput("");
-          setNote("");
-        }
-      } catch {
-        if (active) setError("Gagal menghubungi server");
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      active = false;
-    };
-  }, [date]);
-
-  const openingCash = parseInt(openingInput.replace(/\D/g, ""), 10) || 0;
-  const actualCash = parseInt(actualInput.replace(/\D/g, ""), 10) || 0;
-  const expectedCash =
-    openingCash + summary.cash_sales + summary.debt_cash - summary.cash_expenses;
-  const difference = actualCash - expectedCash;
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!actualInput.trim()) {
-      setError("Masukkan jumlah uang fisik di laci");
-      return;
-    }
-    setSaving(true);
-    setError("");
-    try {
-      const res = await fetch("/api/daily-closing", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          date,
-          opening_cash: openingCash,
-          actual_cash: actualCash,
-          note: note.trim() || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!data.success) {
-        setError(data.error || "Gagal menyimpan tutup kasir");
-        return;
-      }
-      const saved: DailyClosing = data.data;
-      setRecent((prev) => [saved, ...prev.filter((r) => r.date !== saved.date)].slice(0, 7));
-      onSaved(`Tutup kasir ${date} disimpan`);
-    } catch {
-      setError("Gagal menghubungi server");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal
-      title="Tutup Kasir Harian"
-      subtitle="Cocokkan uang tunai fisik di laci dengan catatan sistem"
-      large
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="chip" onClick={onClose} disabled={saving}>
-            Tutup
-          </button>
-          <button
-            type="submit"
-            form="daily-closing-form"
-            className="btn-lime !min-h-[44px]"
-            disabled={saving || loading}
-          >
-            {saving ? "Menyimpan..." : "Simpan tutup kasir"}
-          </button>
-        </>
-      }
-    >
-      <form id="daily-closing-form" onSubmit={handleSave} className="space-y-4">
-        {error && (
-          <div role="alert" className="rounded-xl bg-[#FBE7E5] px-3 py-2 text-[12.5px] font-semibold text-danger">
-            {error}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 gap-3 min-[900px]:grid-cols-2">
-          <div>
-            <label htmlFor="closing-date" className="block text-[12px] font-semibold text-mut">
-              Tanggal tutup kasir
-            </label>
-            <input
-              id="closing-date"
-              type="date"
-              className="field-input mt-1"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="closing-opening" className="block text-[12px] font-semibold text-mut">
-              Modal awal laci (opsional)
-            </label>
-            <div className="relative mt-1">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-bold text-mut">
-                Rp
-              </span>
-              <input
-                id="closing-opening"
-                type="text"
-                inputMode="numeric"
-                className="field-input money pl-9 text-right font-bold"
-                value={openingInput}
-                onChange={(e) => {
-                  const raw = e.target.value.replace(/\D/g, "");
-                  setOpeningInput(raw ? parseInt(raw, 10).toLocaleString("id-ID") : "0");
-                }}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-2 rounded-2xl bg-[#F5F9FA] p-4 text-[12.5px]">
-          <div className="flex justify-between">
-            <span className="text-mut">Penjualan tunai langsung</span>
-            <span className="money font-bold text-ink">{formatRupiah(summary.cash_sales)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-mut">Pelunasan / cicilan hutang tunai</span>
-            <span className="money font-bold text-ink">{formatRupiah(summary.debt_cash)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-mut">Biaya operasional</span>
-            <span className="money font-bold text-danger">
-              - {formatRupiah(summary.cash_expenses)}
-            </span>
-          </div>
-          <div className="flex justify-between border-t border-line pt-2 font-display text-[15px] font-extrabold text-ink">
-            <span>Uang tunai seharusnya</span>
-            <span className="money">{formatRupiah(expectedCash)}</span>
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="closing-actual" className="block text-[12px] font-semibold text-mut">
-            Uang fisik di laci *
-          </label>
-          <div className="relative mt-1">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-bold text-mut">
-              Rp
-            </span>
-            <input
-              id="closing-actual"
-              type="text"
-              inputMode="numeric"
-              className="field-input money pl-9 text-right text-[16px] font-bold"
-              placeholder="Hitung uang tunai di laci..."
-              value={actualInput}
-              onChange={(e) => {
-                const raw = e.target.value.replace(/\D/g, "");
-                setActualInput(raw ? parseInt(raw, 10).toLocaleString("id-ID") : "");
-              }}
-            />
-          </div>
-        </div>
-
-        {actualInput.trim() !== "" && (
-          <div
-            className={`flex items-center justify-between rounded-2xl px-4 py-3 text-[13px] font-bold ${
-              difference === 0
-                ? "bg-[#EAF6EC] text-[#2F7A45]"
-                : difference > 0
-                ? "bg-[#E9F2F4] text-blue"
-                : "bg-[#FBE7E5] text-danger"
-            }`}
-          >
-            <span>
-              {difference === 0
-                ? "Uang laci pas"
-                : difference > 0
-                ? "Selisih lebih"
-                : "Selisih kurang"}
-            </span>
-            <span className="money">
-              {difference === 0 ? formatRupiah(0) : formatRupiah(Math.abs(difference))}
-            </span>
-          </div>
-        )}
-
-        <div>
-          <label htmlFor="closing-note" className="block text-[12px] font-semibold text-mut">
-            Catatan (opsional)
-          </label>
-          <input
-            id="closing-note"
-            type="text"
-            className="field-input mt-1"
-            placeholder="Contoh: Selisih kembalian / uang receh"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </div>
-
-        {recent.length > 0 && (
-          <div className="space-y-1.5 border-t border-line pt-3">
-            <p className="text-[12px] font-bold text-ink">Riwayat tutup kasir terakhir</p>
-            <div className="max-h-[160px] divide-y divide-line overflow-y-auto rounded-2xl border border-line text-[12px]">
-              {recent.map((r) => (
-                <div key={r.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                  <div>
-                    <p className="font-semibold text-ink">{formatDateShort(r.date)}</p>
-                    <p className="money text-[11px] text-mut">
-                      Sistem {formatRupiah(r.expected_cash)} · Fisik {formatRupiah(r.actual_cash)}
-                    </p>
-                  </div>
-                  <span
-                    className={`money font-bold ${
-                      r.difference === 0
-                        ? "text-[#2F7A45]"
-                        : r.difference > 0
-                        ? "text-blue"
-                        : "text-danger"
-                    }`}
-                  >
-                    {r.difference === 0
-                      ? "Pas"
-                      : r.difference > 0
-                      ? `+${formatRupiah(r.difference)}`
-                      : `-${formatRupiah(Math.abs(r.difference))}`}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </form>
-    </Modal>
   );
 }

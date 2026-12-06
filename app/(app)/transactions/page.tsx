@@ -1,15 +1,10 @@
 // app/transactions/page.tsx
 export const dynamic = "force-dynamic";
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import TransactionsClient from "./TransactionsClient";
 
 export default async function TransactionsPage() {
-  const session = await getSession();
-  if (!session.isLoggedIn) redirect("/login");
-
   try {
     const [products, buyerRows] = await Promise.all([
       prisma.product.findMany({

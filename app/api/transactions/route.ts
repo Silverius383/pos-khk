@@ -6,47 +6,6 @@ import { calculateDiscountAmount, calculateFinalPrice } from "@/utils/currency";
 import { revalidatePath } from "next/cache";
 import { defaultDueDate } from "@/lib/sku";
 
-const MAX_LIMIT = 500;
-
-export async function GET(request: NextRequest) {
-  if (!(await requireAuth())) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    const { searchParams } = new URL(request.url);
-    const dateFrom      = searchParams.get("from");
-    const dateTo        = searchParams.get("to");
-    const limit         = Math.min(parseInt(searchParams.get("limit") || "50") || 50, MAX_LIMIT);
-    const paymentStatus = searchParams.get("payment_status");
-
-    const where: Record<string, unknown> = {};
-    if (dateFrom || dateTo) {
-      where.created_at = {};
-      if (dateFrom) (where.created_at as Record<string, Date>).gte = new Date(dateFrom + "T00:00:00.000Z");
-      if (dateTo)   (where.created_at as Record<string, Date>).lte = new Date(dateTo   + "T23:59:59.999Z");
-    }
-    if (paymentStatus) {
-      where.payment_status = paymentStatus;
-    }
-
-    const transactions = await prisma.transaction.findMany({
-      where,
-      include: {
-        items: { orderBy: { product_name: "asc" } },
-        debt_payments: { orderBy: { created_at: "asc" } },
-      },
-      orderBy: { created_at: "desc" },
-      take: limit,
-    });
-
-    return NextResponse.json({ success: true, data: transactions });
-  } catch (error) {
-    console.error("GET /api/transactions error:", error);
-    return NextResponse.json({ success: false, error: "Gagal mengambil data transaksi" }, { status: 500 });
-  }
-}
-
 export async function POST(request: NextRequest) {
   if (!(await requireAuth())) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { buildSkuPrefix, defaultDueDate, isOverdueDebt } from "../lib/sku";
-import { getPaidAmount, getRemainingDebt } from "../lib/debt";
+import { accumulatePaymentBreakdown, getPaidAmount, getRemainingDebt } from "../lib/debt";
 import { formatReceiptForWhatsApp } from "../utils/whatsappReceipt";
+import { buildReceiptString } from "../utils/printReceipt";
 import { formatRupiah } from "../utils/currency";
 import { buildReportCsv } from "../utils/exportCsv";
 import { todayISO, wibDayStart, wibDayEnd, wibMonthStart } from "../utils/date";
@@ -95,5 +96,41 @@ const csvText = buildReportCsv([sampleTx], [], "2026-12-01", "2026-12-06");
 assert.ok(csvText.startsWith("\uFEFF"));
 assert.ok(csvText.includes('"Kafe ""Senja"""'));
 assert.ok(csvText.includes("30000,60000"));
+
+// Payment breakdown with partial debt payments
+const bd = accumulatePaymentBreakdown([
+  {
+    total_amount: 90000,
+    paid_amount: 30000,
+    payment_status: "pending",
+    payment_method: "qris",
+    debt_payments: [
+      { amount: 10000, payment_method: "tunai" },
+      { amount: 20000, payment_method: "qris" },
+    ],
+  },
+  {
+    total_amount: 50000,
+    paid_amount: 50000,
+    payment_status: "paid",
+    payment_method: "transfer",
+  },
+]);
+assert.deepEqual(bd, { tunai: 10000, qris: 20000, transfer: 50000, hutang: 60000 });
+
+// Thermal receipt string for partial debt & paid tunai
+const pendingReceipt = buildReceiptString(sampleTx);
+assert.ok(pendingReceipt.includes("BELUM LUNAS"));
+assert.ok(pendingReceipt.includes("Sudah Bayar"));
+assert.ok(pendingReceipt.includes("Sisa"));
+
+const paidReceipt = buildReceiptString({
+  ...sampleTx,
+  payment_status: "paid",
+  payment_method: "tunai",
+  cash_received: 100000,
+});
+assert.ok(paidReceipt.includes("Tunai"));
+assert.ok(paidReceipt.includes("Kembalian"));
 
 console.log("verify-v2-helpers: all assertions passed");

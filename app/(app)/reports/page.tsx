@@ -1,16 +1,11 @@
 // app/reports/page.tsx
 export const dynamic = "force-dynamic";
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import ReportsClient from "./ReportsClient";
 import { todayISO, currentMonth, wibDayStart, wibDayEnd } from "@/utils/date";
 
 export default async function ReportsPage() {
-  const session = await getSession();
-  if (!session.isLoggedIn) redirect("/login");
-
   const from = currentMonth() + "-01";
   const to = todayISO();
 
@@ -28,7 +23,6 @@ export default async function ReportsPage() {
           debt_payments: { orderBy: { created_at: "asc" } },
         },
         orderBy: { created_at: "desc" },
-        take: 500,
       }),
       prisma.expense.findMany({
         where: { created_at: dateFilter },

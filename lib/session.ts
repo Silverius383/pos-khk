@@ -4,7 +4,6 @@ import { SESSION_TTL } from "./constants";
 
 export interface SessionData {
   isLoggedIn: boolean;
-  loginAt?: string;
 }
 
 const sessionSecret =

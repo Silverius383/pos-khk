@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Product, Transaction } from "@/types";
-import { OWNER_NAME } from "@/lib/constants";
+import { BUYER_TYPE_LABELS, OWNER_NAME, PAYMENT_METHOD_LABELS } from "@/lib/constants";
 import { formatRupiah } from "@/utils/currency";
 import { formatDate, formatDateShort, formatDateTime, isExpired } from "@/utils/date";
 import Modal from "@/components/ui/Modal";
@@ -53,18 +53,6 @@ interface DashboardClientProps {
   recentTransactions: Transaction[];
   salesTrend14: SalesBarPoint[];
 }
-
-const PAY_LABEL: Record<string, string> = {
-  tunai: "Tunai",
-  qris: "QRIS",
-  transfer: "Transfer",
-};
-
-const BUYER_LABEL: Record<string, string> = {
-  walk_in: "Toko",
-  cafe: "Kafe",
-  individual: "Perorangan",
-};
 
 export default function DashboardClient({
   stats,
@@ -521,14 +509,14 @@ export default function DashboardClient({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-semibold text-ink">
-                      {tx.buyer_name?.trim() || BUYER_LABEL[tx.buyer_type] || "Toko"} ·{" "}
+                      {tx.buyer_name?.trim() || BUYER_TYPE_LABELS[tx.buyer_type] || "Toko"} ·{" "}
                       {tx.items.length} item
                     </span>
                     <span className="block text-[11px] text-mut">
                       {formatDateTime(tx.created_at)} ·{" "}
                       {tx.payment_status === "pending"
                         ? "Hutang"
-                        : PAY_LABEL[tx.payment_method] ?? "Tunai"}
+                        : PAYMENT_METHOD_LABELS[tx.payment_method] ?? "Tunai"}
                     </span>
                   </span>
                   <span className="money flex-none text-[13px] font-bold text-ink">

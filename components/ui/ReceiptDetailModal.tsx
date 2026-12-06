@@ -7,21 +7,10 @@ import { formatRupiah } from "@/utils/currency";
 import { formatDateTime } from "@/utils/date";
 import { printViaRawBT } from "@/utils/printReceipt";
 import { buildWhatsAppUrl, formatReceiptForWhatsApp } from "@/utils/whatsappReceipt";
+import { BUYER_TYPE_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/constants";
 import { getPaidAmount, getRemainingDebt } from "@/lib/debt";
 import Modal from "./Modal";
 import { CheckIcon, CopyIcon, PrinterIcon, ShareIcon } from "./Icons";
-
-const PAY_LABEL: Record<string, string> = {
-  tunai: "Tunai",
-  qris: "QRIS",
-  transfer: "Transfer",
-};
-
-const BUYER_LABEL: Record<string, string> = {
-  walk_in: "Toko",
-  cafe: "Kafe",
-  individual: "Perorangan",
-};
 
 interface ReceiptDetailModalProps {
   tx: Transaction;
@@ -75,7 +64,7 @@ export default function ReceiptDetailModal({
         <div className="flex items-center justify-between rounded-2xl bg-ice px-3.5 py-2.5">
           <span className="text-mut">Pembeli</span>
           <span className="font-bold text-ink">
-            {BUYER_LABEL[tx.buyer_type] ?? "Toko"}
+            {BUYER_TYPE_LABELS[tx.buyer_type] ?? "Toko"}
             {tx.buyer_name ? ` · ${tx.buyer_name}` : ""}
           </span>
         </div>
@@ -115,7 +104,7 @@ export default function ReceiptDetailModal({
             <span className="font-semibold text-ink">
               {tx.payment_status === "pending"
                 ? "Hutang"
-                : `Lunas · ${PAY_LABEL[tx.payment_method] ?? "Tunai"}`}
+                : `Lunas · ${PAYMENT_METHOD_LABELS[tx.payment_method] ?? "Tunai"}`}
             </span>
           </div>
           {tx.payment_status === "pending" && paidAmount > 0 && (

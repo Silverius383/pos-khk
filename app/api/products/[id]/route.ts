@@ -13,28 +13,6 @@ const revalidateAll = () => {
   revalidatePath("/reports");
 };
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  if (!(await requireAuth())) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    const { id } = await params;
-    const product = await prisma.product.findFirst({
-      where: { id, deleted_at: null },
-    });
-    if (!product) {
-      return NextResponse.json({ success: false, error: "Produk tidak ditemukan" }, { status: 404 });
-    }
-    return NextResponse.json({ success: true, data: product });
-  } catch (error) {
-    return NextResponse.json({ success: false, error: "Gagal mengambil data" }, { status: 500 });
-  }
-}
-
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -46,7 +24,7 @@ export async function PUT(
   try {
     const { id } = await params;
     const body = await request.json();
-    const { name, category, buy_price, sell_price, stock, min_stock, expired_date } = body;
+    const { name, category, buy_price, sell_price, min_stock, expired_date } = body;
 
     const buyPriceNum = Number(buy_price ?? 0);
     const sellPriceNum = Number(sell_price ?? 0);
@@ -66,6 +44,15 @@ export async function PUT(
 
     const resolvedCategory = (category || "").trim();
     const resolvedSku = existing.sku || (await generateNextSku(prisma, resolvedCategory));
+    const parsedMinStock = Number(min_stock);
+    const resolvedMinStock =
+      min_stock !== "" &&
+      min_stock !== null &&
+      min_stock !== undefined &&
+      Number.isInteger(parsedMinStock) &&
+      parsedMinStock >= 0
+        ? parsedMinStock
+        : 5;
 
     const product = await prisma.product.update({
       where: { id },
@@ -75,8 +62,7 @@ export async function PUT(
         category: resolvedCategory,
         buy_price: Math.round(buyPriceNum),
         sell_price: Math.round(sellPriceNum),
-        stock: parseInt(stock) || 0,
-        min_stock: parseInt(min_stock) || 5,
+        min_stock: resolvedMinStock,
         expired_date: expired_date ? new Date(expired_date) : null,
       },
     });

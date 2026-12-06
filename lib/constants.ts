@@ -1,17 +1,25 @@
 // lib/constants.ts
 // Konstanta bersama yang dipakai di beberapa halaman
 
-export const PAYMENT_METHODS: { value: "tunai" | "transfer" | "qris"; label: string; color: string }[] = [
-  { value: "tunai",    label: "Tunai",    color: "#0C1A20" },
-  { value: "qris",     label: "QRIS",     color: "#0E7490" },
-  { value: "transfer", label: "Transfer", color: "#FF8A5B" },
+export const PAYMENT_METHODS: { value: "tunai" | "transfer" | "qris"; label: string }[] = [
+  { value: "tunai",    label: "Tunai" },
+  { value: "qris",     label: "QRIS" },
+  { value: "transfer", label: "Transfer" },
 ];
 
-export const BUYER_TYPES: { value: "walk_in" | "cafe" | "individual"; label: string; shortLabel: string; desc: string }[] = [
-  { value: "walk_in",    label: "Beli di Toko",    shortLabel: "Toko",       desc: "Pembeli datang langsung" },
-  { value: "cafe",       label: "Cafe / Reseller", shortLabel: "Kafe",       desc: "Pemesanan dari cafe" },
-  { value: "individual", label: "Perorangan",      shortLabel: "Perorangan", desc: "Order personal" },
+export const BUYER_TYPES: { value: "walk_in" | "cafe" | "individual"; label: string; shortLabel: string }[] = [
+  { value: "walk_in",    label: "Beli di Toko",    shortLabel: "Toko" },
+  { value: "cafe",       label: "Cafe / Reseller", shortLabel: "Kafe" },
+  { value: "individual", label: "Perorangan",      shortLabel: "Perorangan" },
 ];
+
+export const PAYMENT_METHOD_LABELS: Record<string, string> = Object.fromEntries(
+  PAYMENT_METHODS.map((m) => [m.value, m.label])
+);
+
+export const BUYER_TYPE_LABELS: Record<string, string> = Object.fromEntries(
+  BUYER_TYPES.map((b) => [b.value, b.shortLabel])
+);
 
 /** Kategori pengeluaran — dipakai di ReportsClient dan filter laporan */
 export const EXPENSE_CATEGORIES = [

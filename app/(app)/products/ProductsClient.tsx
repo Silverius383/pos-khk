@@ -220,6 +220,29 @@ export default function ProductsClient({
   const [stockLogs, setStockLogs] = useState<StockLog[]>(initialStockLogs);
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [logProductFilter, setLogProductFilter] = useState<string | null>(null);
+  const [productLogs, setProductLogs] = useState<StockLog[]>([]);
+  const [loadingProductLogs, setLoadingProductLogs] = useState(false);
+
+  useEffect(() => {
+    if (!logModalOpen || !logProductFilter) {
+      setProductLogs([]);
+      return;
+    }
+    let active = true;
+    setLoadingProductLogs(true);
+    fetch(`/api/products/stock-logs?product_id=${encodeURIComponent(logProductFilter)}&limit=100`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (active && data.success) setProductLogs(data.data || []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingProductLogs(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [logModalOpen, logProductFilter]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [catFilter, setCatFilter] = useState("Semua");
@@ -365,10 +388,22 @@ export default function ProductsClient({
           : "/api/products";
       const method = productModalMode === "edit" ? "PUT" : "POST";
 
+      const payload =
+        productModalMode === "edit"
+          ? {
+              name: form.name,
+              category: form.category,
+              buy_price: form.buy_price,
+              sell_price: form.sell_price,
+              min_stock: form.min_stock,
+              expired_date: form.expired_date,
+            }
+          : form;
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!data.success) {
@@ -907,12 +942,18 @@ export default function ProductsClient({
                   type="number"
                   min={0}
                   inputMode="numeric"
-                  className="field-input money mt-1 font-semibold"
+                  disabled={productModalMode === "edit"}
+                  className="field-input money mt-1 font-semibold disabled:cursor-not-allowed disabled:opacity-60"
                   value={form.stock}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, stock: parseInt(e.target.value, 10) || 0 }))
                   }
                 />
+                {productModalMode === "edit" && (
+                  <p className="mt-1 text-[10.5px] text-mut">
+                    Ubah lewat Restock/Koreksi
+                  </p>
+                )}
               </div>
               <div>
                 <label htmlFor="prod-min" className="block text-[12px] font-semibold text-mut">
@@ -1131,9 +1172,14 @@ export default function ProductsClient({
             )}
 
             {(() => {
-              const filteredLogs = logProductFilter
-                ? stockLogs.filter((l) => l.product_id === logProductFilter)
-                : stockLogs;
+              if (logProductFilter && loadingProductLogs) {
+                return (
+                  <p className="py-8 text-center text-[12.5px] text-mut">
+                    Memuat riwayat produk...
+                  </p>
+                );
+              }
+              const filteredLogs = logProductFilter ? productLogs : stockLogs;
               if (filteredLogs.length === 0) {
                 return (
                   <p className="py-8 text-center text-[12.5px] text-mut">

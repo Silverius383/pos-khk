@@ -1,15 +1,10 @@
 // app/products/page.tsx
 export const dynamic = "force-dynamic";
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import ProductsClient from "./ProductsClient";
 
 export default async function ProductsPage() {
-  const session = await getSession();
-  if (!session.isLoggedIn) redirect("/login");
-
   try {
     const [products, stockLogs] = await Promise.all([
       prisma.product.findMany({

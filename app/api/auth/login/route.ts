@@ -22,7 +22,6 @@ export async function POST(request: NextRequest) {
     const cookieStore = await cookies();
     const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
     session.isLoggedIn = true;
-    session.loginAt = new Date().toISOString();
     await session.save();
 
     return NextResponse.json({ success: true });

@@ -6,16 +6,13 @@
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
-    "lint": "next lint",
-    "db:push": "prisma db push",
+    "test": "tsx scripts/verify-v2-helpers.ts",
     "db:migrate": "prisma migrate dev",
-    "db:studio": "prisma studio",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:studio": "prisma studio"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
     "@tailwindcss/postcss": "^4.3.5",
-    "@types/qrcode": "^1.5.5",
     "daisyui": "^5.8.3",
     "iron-session": "^8.0.3",
     "next": "^16.1.6",
@@ -26,6 +23,7 @@
   },
   "devDependencies": {
     "@types/node": "^20",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "prisma": "^5.22.0",

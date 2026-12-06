@@ -2,22 +2,11 @@
 import { Transaction } from "@/types";
 import { formatRupiah } from "@/utils/currency";
 import { formatDateTime } from "@/utils/date";
+import { BUYER_TYPE_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/constants";
 import { getPaidAmount, getRemainingDebt } from "@/lib/debt";
 
-const PAY_LABEL: Record<string, string> = {
-  tunai: "Tunai",
-  qris: "QRIS",
-  transfer: "Transfer",
-};
-
-const BUYER_LABEL: Record<string, string> = {
-  walk_in: "Toko",
-  cafe: "Kafe",
-  individual: "Perorangan",
-};
-
 export function formatReceiptForWhatsApp(tx: Transaction): string {
-  const buyerLabel = BUYER_LABEL[tx.buyer_type] ?? "Toko";
+  const buyerLabel = BUYER_TYPE_LABELS[tx.buyer_type] ?? "Toko";
   const buyerLine = tx.buyer_name ? `${buyerLabel} - ${tx.buyer_name}` : buyerLabel;
 
   const itemLines = tx.items.map((item) => {
@@ -54,7 +43,7 @@ export function formatReceiptForWhatsApp(tx: Transaction): string {
       lines.push("Status: HUTANG");
     }
   } else {
-    const methodLabel = PAY_LABEL[tx.payment_method] ?? "Tunai";
+    const methodLabel = PAYMENT_METHOD_LABELS[tx.payment_method] ?? "Tunai";
     lines.push(`Status: LUNAS (${methodLabel})`);
     if (tx.payment_method === "tunai" && tx.cash_received) {
       lines.push(`Diterima: ${formatRupiah(tx.cash_received)}`);

@@ -1,5 +1,7 @@
 // utils/printReceipt.ts
 import { Transaction } from "@/types";
+import { BUYER_TYPE_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/constants";
+import { getPaidAmount, getRemainingDebt } from "@/lib/debt";
 
 const PAPER_WIDTH = 32; // 58mm kertas
 
@@ -10,22 +12,14 @@ function formatRp(amount: number): string {
 function formatDate(dateStr: string): string {
   const d = new Date(dateStr);
   return d.toLocaleDateString("id-ID", {
-    day: "2-digit", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
   });
 }
-
-const PAYMENT_LABEL: Record<string, string> = {
-  tunai:    "Tunai",
-  transfer: "Transfer Bank",
-  qris:     "QRIS",
-};
-
-const BUYER_TYPE_LABEL: Record<string, string> = {
-  walk_in:    "Toko",
-  cafe:       "Cafe",
-  individual: "Perorangan",
-};
 
 // ESC/POS commands as strings
 function esc(...bytes: number[]): string {
@@ -79,7 +73,7 @@ export function buildReceiptString(tx: Transaction): string {
   s += divider();
 
   // ── Info Pembeli ───────────────────────────────────────────────────────────
-  const buyerTypeLabel = BUYER_TYPE_LABEL[tx.buyer_type] ?? "Toko";
+  const buyerTypeLabel = BUYER_TYPE_LABELS[tx.buyer_type] ?? "Toko";
   s += row("Pembeli", buyerTypeLabel);
 
   if (tx.buyer_name && tx.buyer_name.trim()) {
@@ -110,15 +104,23 @@ export function buildReceiptString(tx: Transaction): string {
   s += E.BOLD_ON + E.DOUBLE_ON + row("TOTAL", formatRp(tx.total_amount)) + E.DOUBLE_OFF + E.BOLD_OFF;
   s += divider();
 
-  // Info pembayaran — hanya tampilkan jika sudah lunas
+  // Info pembayaran
   if (tx.payment_status === "paid") {
-    const payLabel = PAYMENT_LABEL[tx.payment_method] ?? "Tunai";
+    const payLabel = PAYMENT_METHOD_LABELS[tx.payment_method] ?? "Tunai";
     s += row("Pembayaran", payLabel);
 
     if (tx.payment_method === "tunai" && tx.cash_received) {
       s += row("Uang Diterima", formatRp(tx.cash_received));
       const change = tx.cash_received - tx.total_amount;
       s += E.BOLD_ON + row("Kembalian", formatRp(Math.abs(change))) + E.BOLD_OFF;
+    }
+  } else {
+    s += E.BOLD_ON + row("Status", "BELUM LUNAS") + E.BOLD_OFF;
+    const paid = getPaidAmount(tx);
+    const rem = getRemainingDebt(tx);
+    if (paid > 0) {
+      s += row("Sudah Bayar", formatRp(paid));
+      s += E.BOLD_ON + row("Sisa", formatRp(rem)) + E.BOLD_OFF;
     }
   }
 
