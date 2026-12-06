@@ -10,9 +10,10 @@ import { CashIcon, QrIcon, TransferIcon } from "./Icons";
 interface LunasModalProps {
   subtitle: string;
   totalAmount: number;
+  allowPartial?: boolean;
   processing: boolean;
   error?: string;
-  onConfirm: (method: PaymentMethod, cashReceived?: number) => void;
+  onConfirm: (method: PaymentMethod, cashReceived?: number, payAmount?: number) => void;
   onClose: () => void;
 }
 
@@ -28,20 +29,30 @@ function buildPresets(total: number): number[] {
 export default function LunasModal({
   subtitle,
   totalAmount,
+  allowPartial = false,
   processing,
   error,
   onConfirm,
   onClose,
 }: LunasModalProps) {
   const [selected, setSelected] = useState<PaymentMethod>("tunai");
+  const [payMode, setPayMode] = useState<"full" | "partial">("full");
+  const [partialInput, setPartialInput] = useState("");
   const [cashInput, setCashInput] = useState("");
+  const partialAmount = parseInt(partialInput.replace(/\D/g, ""), 10) || 0;
+  const effectiveAmount = allowPartial && payMode === "partial" ? partialAmount : totalAmount;
   const cashAmount = parseInt(cashInput.replace(/\D/g, ""), 10) || 0;
-  const presets = useMemo(() => buildPresets(totalAmount), [totalAmount]);
-  const isValid = selected !== "tunai" || cashAmount >= totalAmount;
+  const presets = useMemo(
+    () => (effectiveAmount > 0 ? buildPresets(effectiveAmount) : []),
+    [effectiveAmount]
+  );
+  const partialValid =
+    !allowPartial || payMode === "full" || (partialAmount > 0 && partialAmount <= totalAmount);
+  const isValid = partialValid && (selected !== "tunai" || cashAmount >= effectiveAmount);
 
   return (
     <Modal
-      title="Tandai Lunas"
+      title={allowPartial ? "Catat Pembayaran" : "Tandai Lunas"}
       subtitle={subtitle}
       onClose={onClose}
       footer={
@@ -61,22 +72,96 @@ export default function LunasModal({
             onClick={() =>
               onConfirm(
                 selected,
-                selected === "tunai" && cashAmount > 0 ? cashAmount : undefined
+                selected === "tunai" && cashAmount > 0 ? cashAmount : undefined,
+                allowPartial && payMode === "partial" ? partialAmount : undefined
               )
             }
           >
-            {processing ? "Memproses..." : "Konfirmasi lunas"}
+            {processing
+              ? "Memproses..."
+              : allowPartial && payMode === "partial"
+              ? "Catat cicilan"
+              : "Konfirmasi lunas"}
           </button>
         </>
       }
     >
       <div className="space-y-4">
         <div className="rounded-2xl bg-[#F5F9FA] p-4 text-center">
-          <p className="text-[11.5px] font-semibold text-mut">Total tagihan</p>
+          <p className="text-[11.5px] font-semibold text-mut">Sisa tagihan</p>
           <p className="money mt-1 font-display text-[28px] font-extrabold text-ink">
             {formatRupiah(totalAmount)}
           </p>
         </div>
+
+        {allowPartial && (
+          <div className="seg-buyer !grid-cols-2" role="group" aria-label="Jenis pembayaran">
+            <button
+              type="button"
+              className={payMode === "full" ? "active" : ""}
+              onClick={() => {
+                setPayMode("full");
+                setCashInput("");
+              }}
+            >
+              Bayar lunas
+            </button>
+            <button
+              type="button"
+              className={payMode === "partial" ? "active" : ""}
+              onClick={() => {
+                setPayMode("partial");
+                setCashInput("");
+              }}
+            >
+              Cicil / sebagian
+            </button>
+          </div>
+        )}
+
+        {allowPartial && payMode === "partial" && (
+          <div className="space-y-2 rounded-2xl border border-line bg-[#F6FAFA] p-3">
+            <label htmlFor="partial-pay" className="block text-[11.5px] font-semibold text-mut">
+              Nominal cicilan
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-bold text-mut">
+                Rp
+              </span>
+              <input
+                id="partial-pay"
+                type="text"
+                inputMode="numeric"
+                className="field-input money pl-9 text-right font-bold"
+                placeholder="Masukkan nominal cicilan..."
+                value={partialInput}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "");
+                  setPartialInput(raw ? parseInt(raw, 10).toLocaleString("id-ID") : "");
+                  setCashInput("");
+                }}
+              />
+            </div>
+            {partialAmount > 0 && (
+              <div
+                className={`flex items-center justify-between rounded-xl px-3 py-2 text-[12px] font-bold ${
+                  partialAmount <= totalAmount
+                    ? "bg-[#FDEFE4] text-amber"
+                    : "bg-[#FBE7E5] text-danger"
+                }`}
+              >
+                <span>
+                  {partialAmount <= totalAmount
+                    ? "Sisa hutang setelah bayar"
+                    : "Melebihi sisa tagihan"}
+                </span>
+                <span className="money">
+                  {formatRupiah(Math.abs(totalAmount - partialAmount))}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
 
         {error && (
           <div role="alert" className="rounded-xl bg-[#FBE7E5] px-3 py-2 text-[12.5px] font-semibold text-danger">
@@ -125,7 +210,7 @@ export default function LunasModal({
                   className={`preset-chip ${cashAmount === amt ? "active" : ""}`}
                   onClick={() => setCashInput(amt.toLocaleString("id-ID"))}
                 >
-                  {amt === totalAmount ? "Pas" : formatRupiah(amt)}
+                  {amt === effectiveAmount ? "Pas" : formatRupiah(amt)}
                 </button>
               ))}
             </div>
@@ -150,14 +235,14 @@ export default function LunasModal({
             {cashAmount > 0 && (
               <div
                 className={`flex items-center justify-between rounded-xl px-3 py-2 text-[12.5px] font-bold ${
-                  cashAmount >= totalAmount
+                  cashAmount >= effectiveAmount
                     ? "bg-[#EAF6EC] text-[#2F7A45]"
                     : "bg-[#FBE7E5] text-danger"
                 }`}
               >
-                <span>{cashAmount >= totalAmount ? "Kembalian" : "Kurang"}</span>
+                <span>{cashAmount >= effectiveAmount ? "Kembalian" : "Kurang"}</span>
                 <span className="money">
-                  {formatRupiah(Math.abs(cashAmount - totalAmount))}
+                  {formatRupiah(Math.abs(cashAmount - effectiveAmount))}
                 </span>
               </div>
             )}

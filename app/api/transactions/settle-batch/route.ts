@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { getRemainingDebt } from "@/lib/debt";
 
 export async function PATCH(request: NextRequest) {
   if (!(await requireAuth())) {
@@ -32,7 +33,7 @@ export async function PATCH(request: NextRequest) {
         throw new Error("Sebagian nota tidak ditemukan atau sudah lunas");
       }
 
-      const sumTotal = pendingList.reduce((sum, item) => sum + item.total_amount, 0);
+      const sumTotal = pendingList.reduce((sum, item) => sum + getRemainingDebt(item), 0);
       const cashNum = typeof cash_received === "number" ? cash_received : 0;
 
       if (payment_method === "tunai" && cashNum > 0 && cashNum < sumTotal) {
@@ -43,23 +44,37 @@ export async function PATCH(request: NextRequest) {
       const updatedRows = [];
       for (let i = 0; i < pendingList.length; i++) {
         const item = pendingList[i];
+        const rem = getRemainingDebt(item);
         let resolvedCash: number | null = null;
         if (payment_method === "tunai" && cashNum > 0) {
           resolvedCash =
             i === pendingList.length - 1
-              ? item.total_amount + (cashNum - sumTotal)
-              : item.total_amount;
+              ? rem + (cashNum - sumTotal)
+              : rem;
         }
+
+        await tx.debtPayment.create({
+          data: {
+            transaction_id: item.id,
+            amount: rem,
+            payment_method,
+            cash_received: resolvedCash,
+          },
+        });
 
         const updated = await tx.transaction.update({
           where: { id: item.id },
           data: {
             payment_status: "paid",
+            paid_amount: item.total_amount,
             paid_at: paidAt,
             payment_method,
             cash_received: resolvedCash,
           },
-          include: { items: true },
+          include: {
+            items: { orderBy: { product_name: "asc" } },
+            debt_payments: { orderBy: { created_at: "asc" } },
+          },
         });
         updatedRows.push(updated);
       }

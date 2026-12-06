@@ -3,8 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+import { getRemainingDebt } from "@/lib/debt";
 
-// ── PATCH: Tandai lunas (sudah ada) ──────────────────────────────────────────
+// ── PATCH: Catat pembayaran / pelunasan hutang (penuh atau cicilan) ───────────
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -21,25 +22,78 @@ export async function PATCH(
       return NextResponse.json({ success: false, error: "Transaksi tidak ditemukan" }, { status: 404 });
     }
 
-    if (existing.payment_status === "paid") {
+    const remaining = getRemainingDebt(existing);
+    if (remaining <= 0) {
       return NextResponse.json({ success: false, error: "Transaksi sudah lunas" }, { status: 400 });
     }
 
     const body = await request.json().catch(() => ({}));
-    const { payment_method, cash_received } = body;
+    const { payment_method, cash_received, amount } = body;
+
+    let payAmount = remaining;
+    if (amount !== undefined && amount !== null) {
+      if (typeof amount !== "number" || !Number.isInteger(amount) || amount <= 0) {
+        return NextResponse.json(
+          { success: false, error: "Nominal pembayaran harus bilangan bulat positif" },
+          { status: 400 }
+        );
+      }
+      if (amount > remaining) {
+        return NextResponse.json(
+          { success: false, error: `Nominal melebihi sisa hutang (${remaining})` },
+          { status: 400 }
+        );
+      }
+      payAmount = amount;
+    }
 
     const validMethods = ["tunai", "transfer", "qris"];
-    const resolvedMethod = validMethods.includes(payment_method) ? payment_method : undefined;
+    const resolvedMethod = validMethods.includes(payment_method) ? payment_method : "tunai";
 
-    const updated = await prisma.transaction.update({
-      where: { id },
-      data: {
-        payment_status: "paid",
-        paid_at:        new Date(),
-        ...(resolvedMethod  ? { payment_method: resolvedMethod } : {}),
-        ...(cash_received   ? { cash_received }                  : {}),
-      },
-      include: { items: true },
+    if (
+      resolvedMethod === "tunai" &&
+      typeof cash_received === "number" &&
+      cash_received > 0 &&
+      cash_received < payAmount
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Uang diterima kurang dari nominal bayar" },
+        { status: 400 }
+      );
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.debtPayment.create({
+        data: {
+          transaction_id: id,
+          amount: payAmount,
+          payment_method: resolvedMethod,
+          cash_received:
+            resolvedMethod === "tunai" && typeof cash_received === "number" && cash_received > 0
+              ? cash_received
+              : null,
+        },
+      });
+
+      const newPaidAmount = Math.min(existing.total_amount, (existing.paid_amount ?? 0) + payAmount);
+      const isFullyPaid = newPaidAmount >= existing.total_amount;
+
+      return tx.transaction.update({
+        where: { id },
+        data: {
+          paid_amount: newPaidAmount,
+          payment_status: isFullyPaid ? "paid" : "pending",
+          paid_at: isFullyPaid ? new Date() : existing.paid_at,
+          payment_method: resolvedMethod,
+          ...(isFullyPaid && resolvedMethod === "tunai" && cash_received
+            ? { cash_received }
+            : {}),
+        },
+        include: {
+          items: { orderBy: { product_name: "asc" } },
+          debt_payments: { orderBy: { created_at: "asc" } },
+        },
+      });
     });
 
     revalidatePath("/dashboard");
@@ -109,11 +163,14 @@ export async function PUT(
     // Handle status change: pending → paid
     if (payment_status === "paid" && existing.payment_status === "pending") {
       updateData.payment_status = "paid";
+      updateData.paid_amount = existing.total_amount;
       updateData.paid_at = new Date();
     }
     // Handle status change: paid → pending (revert)
-    if (payment_status === "pending" && existing.payment_status === "paid") {
+    const revertingToPending = payment_status === "pending" && existing.payment_status === "paid";
+    if (revertingToPending) {
       updateData.payment_status = "pending";
+      updateData.paid_amount = 0;
       updateData.paid_at = null;
     }
 
@@ -124,10 +181,18 @@ export async function PUT(
       updateData.due_date = due_date ? new Date(due_date) : null;
     }
 
-    const updated = await prisma.transaction.update({
-      where: { id },
-      data: updateData,
-      include: { items: true },
+    const updated = await prisma.$transaction(async (tx) => {
+      if (revertingToPending) {
+        await tx.debtPayment.deleteMany({ where: { transaction_id: id } });
+      }
+      return tx.transaction.update({
+        where: { id },
+        data: updateData,
+        include: {
+          items: { orderBy: { product_name: "asc" } },
+          debt_payments: { orderBy: { created_at: "asc" } },
+        },
+      });
     });
 
     revalidatePath("/reports");

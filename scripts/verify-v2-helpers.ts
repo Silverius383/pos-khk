@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { buildSkuPrefix, defaultDueDate, isOverdueDebt } from "../lib/sku";
+import { getPaidAmount, getRemainingDebt } from "../lib/debt";
+import { formatReceiptForWhatsApp } from "../utils/whatsappReceipt";
+import { formatRupiah } from "../utils/currency";
+import { buildReportCsv } from "../utils/exportCsv";
 import { todayISO, wibDayStart, wibDayEnd, wibMonthStart } from "../utils/date";
+import { Transaction } from "../types";
 
 assert.equal(buildSkuPrefix("Nugget"), "NUG");
 assert.equal(buildSkuPrefix("Sosis & Bakso"), "SOS");
@@ -40,5 +45,55 @@ assert.equal(
   isOverdueDebt({ payment_status: "pending", due_date: null, created_at: "2026-12-05T00:00:00+07:00" }, now),
   false
 );
+
+// Debt helpers
+assert.equal(getRemainingDebt({ total_amount: 100000, paid_amount: 40000, payment_status: "pending" }), 60000);
+assert.equal(getRemainingDebt({ total_amount: 100000, paid_amount: 0, payment_status: "paid" }), 0);
+assert.equal(getPaidAmount({ total_amount: 100000, paid_amount: 40000, payment_status: "pending" }), 40000);
+assert.equal(getPaidAmount({ total_amount: 100000, paid_amount: 0, payment_status: "paid" }), 100000);
+
+// WhatsApp receipt & CSV export
+const sampleTx: Transaction = {
+  id: "tx-1",
+  total_amount: 90000,
+  total_discount: 0,
+  total_profit: 20000,
+  payment_method: "tunai",
+  cash_received: null,
+  payment_status: "pending",
+  paid_amount: 30000,
+  paid_at: null,
+  buyer_type: "cafe",
+  buyer_name: 'Kafe "Senja"',
+  due_date: "2026-12-12T00:00:00.000Z",
+  created_at: "2026-12-06T03:00:00.000Z",
+  items: [
+    {
+      id: "it-1",
+      transaction_id: "tx-1",
+      product_id: "p-1",
+      product_name: "Nugget Fiesta",
+      quantity: 2,
+      sell_price: 45000,
+      buy_price: 35000,
+      discount_type: "none",
+      discount_value: 0,
+      discount_amount: 0,
+      final_price: 45000,
+      subtotal: 90000,
+      profit: 20000,
+    },
+  ],
+};
+
+const waText = formatReceiptForWhatsApp(sampleTx);
+assert.ok(waText.includes("*KHK FROZEN FOOD*"));
+assert.ok(waText.includes("Status: HUTANG (Cicil)"));
+assert.ok(waText.includes(`Sisa: ${formatRupiah(60000)}`));
+
+const csvText = buildReportCsv([sampleTx], [], "2026-12-01", "2026-12-06");
+assert.ok(csvText.startsWith("\uFEFF"));
+assert.ok(csvText.includes('"Kafe ""Senja"""'));
+assert.ok(csvText.includes("30000,60000"));
 
 console.log("verify-v2-helpers: all assertions passed");

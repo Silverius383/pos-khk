@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import DashboardClient from "./DashboardClient";
 import { STOCK_PURCHASE_CATEGORY } from "@/lib/constants";
 import { isOverdueDebt } from "@/lib/sku";
+import { getRemainingDebt } from "@/lib/debt";
 import { isExpired, isNearExpiry, wibDayStart } from "@/utils/date";
 import Link from "next/link";
 
@@ -46,6 +47,7 @@ export default async function DashboardPage() {
         select: {
           id: true,
           total_amount: true,
+          paid_amount: true,
           buyer_name: true,
           created_at: true,
           due_date: true,
@@ -125,7 +127,7 @@ export default async function DashboardPage() {
       today_profit: todayGross - todayOpex,
       today_tx_count: todayTx.length,
       pay_breakdown: payBreakdown,
-      active_debt_total: pendingDebts.reduce((s, d) => s + d.total_amount, 0),
+      active_debt_total: pendingDebts.reduce((s, d) => s + getRemainingDebt(d), 0),
       active_debt_count: pendingDebts.length,
       active_debt_customers: debtCustomerSet.size,
       overdue_debt_count: overdueDebts.length,

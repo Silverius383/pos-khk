@@ -19,6 +19,7 @@ import {
 import { formatDateForInput } from "@/utils/date";
 import { generateQrisString } from "@/utils/qris";
 import { printViaRawBT } from "@/utils/printReceipt";
+import { buildWhatsAppUrl, formatReceiptForWhatsApp } from "@/utils/whatsappReceipt";
 import { BUYER_TYPES, DEFAULT_DEBT_DAYS } from "@/lib/constants";
 import Modal from "@/components/ui/Modal";
 import CategoryDropdown from "@/components/ui/CategoryDropdown";
@@ -27,12 +28,14 @@ import {
   ArrowRightIcon,
   CashIcon,
   CheckIcon,
+  CopyIcon,
   DebtIcon,
   MinusIcon,
   PlusIcon,
   PrinterIcon,
   QrIcon,
   SearchIcon,
+  ShareIcon,
   TagIcon,
   TransferIcon,
   TrashIcon,
@@ -41,6 +44,7 @@ import {
 
 interface TransactionsClientProps {
   initialProducts: Product[];
+  initialBuyerNames: string[];
 }
 
 type CheckoutMode = PaymentMethod | "hutang";
@@ -68,9 +72,14 @@ function buildCashPresets(total: number): number[] {
     .slice(0, 4);
 }
 
-export default function TransactionsClient({ initialProducts }: TransactionsClientProps) {
+export default function TransactionsClient({
+  initialProducts,
+  initialBuyerNames,
+}: TransactionsClientProps) {
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [buyerNames, setBuyerNames] = useState<string[]>(initialBuyerNames);
+  const [buyerFocused, setBuyerFocused] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("Semua");
 
@@ -384,6 +393,14 @@ export default function TransactionsClient({ initialProducts }: TransactionsClie
           })
         );
 
+        const savedBuyer = buyerName.trim();
+        if (savedBuyer) {
+          setBuyerNames((prev) => {
+            if (prev.some((n) => n.toLowerCase() === savedBuyer.toLowerCase())) return prev;
+            return [...prev, savedBuyer].sort((a, b) => a.localeCompare(b, "id"));
+          });
+        }
+
         setSuccessTx(data.data);
         setCart([]);
         setCashInput("");
@@ -474,7 +491,7 @@ export default function TransactionsClient({ initialProducts }: TransactionsClie
         </div>
 
         {showBuyerNameInput && (
-          <div className="mt-2.5">
+          <div className="relative mt-2.5">
             <label
               htmlFor={`${scope}-buyer-name`}
               className="block text-[11px] font-semibold text-mut"
@@ -484,14 +501,49 @@ export default function TransactionsClient({ initialProducts }: TransactionsClie
             <input
               id={`${scope}-buyer-name`}
               type="text"
+              autoComplete="off"
               className="field-input mt-1"
               placeholder="Contoh: Kafe Senja / Ibu Rina"
               value={buyerName}
+              onFocus={() => setBuyerFocused(true)}
+              onBlur={() => setTimeout(() => setBuyerFocused(false), 120)}
               onChange={(e) => {
                 setBuyerName(e.target.value);
+                setBuyerFocused(true);
                 setCheckoutError("");
               }}
             />
+            {buyerFocused &&
+              (() => {
+                const q = buyerName.trim().toLowerCase();
+                const matches = buyerNames
+                  .filter((n) => (!q ? true : n.toLowerCase().includes(q) && n.toLowerCase() !== q))
+                  .slice(0, 6);
+                if (matches.length === 0) return null;
+                return (
+                  <div
+                    role="listbox"
+                    aria-label="Saran nama pembeli"
+                    className="absolute z-30 mt-1 max-h-[180px] w-full overflow-y-auto rounded-2xl border border-line bg-white p-1 shadow-lg"
+                  >
+                    {matches.map((name) => (
+                      <button
+                        key={name}
+                        type="button"
+                        className="flex min-h-[38px] w-full items-center rounded-xl px-3 text-left text-[12.5px] font-semibold text-ink hover:bg-ice"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setBuyerName(name);
+                          setBuyerFocused(false);
+                          setCheckoutError("");
+                        }}
+                      >
+                        <span className="truncate">{name}</span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
           </div>
         )}
 
@@ -1148,6 +1200,30 @@ export default function TransactionsClient({ initialProducts }: TransactionsClie
               >
                 Transaksi baru
               </button>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                className="chip !min-h-[42px] justify-center !text-[12px]"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(formatReceiptForWhatsApp(successTx));
+                    showToast("Struk WA disalin");
+                  } catch {
+                    showToast("Gagal menyalin ke clipboard", "error");
+                  }
+                }}
+              >
+                <CopyIcon size={15} /> Salin WA
+              </button>
+              <a
+                href={buildWhatsAppUrl(formatReceiptForWhatsApp(successTx))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="chip !min-h-[42px] justify-center !text-[12px]"
+              >
+                <ShareIcon size={15} /> Kirim WA
+              </a>
             </div>
             <p className="mt-3 text-[11px] text-mut">
               Struk tersimpan di riwayat transaksi

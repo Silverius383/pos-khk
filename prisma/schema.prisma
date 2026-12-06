@@ -24,6 +24,7 @@ model Product {
   deleted_at   DateTime?
 
   transaction_items TransactionItem[]
+  stock_logs        StockLog[]
 
   @@index([deleted_at])
   @@index([category])
@@ -43,6 +44,7 @@ model Transaction {
   // "paid"    = sudah lunas saat transaksi
   // "pending" = bayar nanti / hutang
   payment_status String    @default("paid")
+  paid_amount    Int       @default(0)
   paid_at        DateTime?                     // diisi saat tombol Lunas diklik
 
   // ── Fitur: Tipe pembeli ───────────────────────────────────────────────────
@@ -55,7 +57,8 @@ model Transaction {
 
   created_at DateTime @default(now())
 
-  items TransactionItem[]
+  items         TransactionItem[]
+  debt_payments DebtPayment[]
 
   @@index([created_at])
   @@index([payment_status])
@@ -115,4 +118,52 @@ model QrisEvent {
   @@index([consumed])
   @@index([received_at])
   @@map("qris_events")
+}
+
+model StockLog {
+  id           String   @id @default(uuid())
+  product_id   String
+  product_name String
+  delta        Int
+  stock_after  Int
+  reason       String
+  created_at   DateTime @default(now())
+
+  product Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@index([product_id])
+  @@index([created_at])
+  @@map("stock_logs")
+}
+
+model DebtPayment {
+  id             String   @id @default(uuid())
+  transaction_id String
+  amount         Int
+  payment_method String   @default("tunai")
+  cash_received  Int?
+  created_at     DateTime @default(now())
+
+  transaction Transaction @relation(fields: [transaction_id], references: [id], onDelete: Cascade)
+
+  @@index([transaction_id])
+  @@index([created_at])
+  @@map("debt_payments")
+}
+
+model DailyClosing {
+  id            String   @id @default(uuid())
+  date          String   @unique
+  opening_cash  Int      @default(0)
+  cash_sales    Int
+  debt_cash     Int
+  cash_expenses Int
+  expected_cash Int
+  actual_cash   Int
+  difference    Int
+  note          String?
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@map("daily_closings")
 }

@@ -11,13 +11,22 @@ export default async function ProductsPage() {
   if (!session.isLoggedIn) redirect("/login");
 
   try {
-    const products = await prisma.product.findMany({
-      where: { deleted_at: null },
-      orderBy: { name: "asc" },
-    });
+    const [products, stockLogs] = await Promise.all([
+      prisma.product.findMany({
+        where: { deleted_at: null },
+        orderBy: { name: "asc" },
+      }),
+      prisma.stockLog.findMany({
+        orderBy: { created_at: "desc" },
+        take: 50,
+      }),
+    ]);
 
     return (
-      <ProductsClient initialProducts={JSON.parse(JSON.stringify(products))} />
+      <ProductsClient
+        initialProducts={JSON.parse(JSON.stringify(products))}
+        initialStockLogs={JSON.parse(JSON.stringify(stockLogs))}
+      />
     );
   } catch (error) {
     console.error("Products DB error:", error);

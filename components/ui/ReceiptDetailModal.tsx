@@ -1,12 +1,15 @@
 // components/ui/ReceiptDetailModal.tsx
 "use client";
 
+import { useState } from "react";
 import { Transaction } from "@/types";
 import { formatRupiah } from "@/utils/currency";
 import { formatDateTime } from "@/utils/date";
 import { printViaRawBT } from "@/utils/printReceipt";
+import { buildWhatsAppUrl, formatReceiptForWhatsApp } from "@/utils/whatsappReceipt";
+import { getPaidAmount, getRemainingDebt } from "@/lib/debt";
 import Modal from "./Modal";
-import { PrinterIcon } from "./Icons";
+import { CheckIcon, CopyIcon, PrinterIcon, ShareIcon } from "./Icons";
 
 const PAY_LABEL: Record<string, string> = {
   tunai: "Tunai",
@@ -33,6 +36,22 @@ export default function ReceiptDetailModal({
   footer,
   large,
 }: ReceiptDetailModalProps) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyWa = async () => {
+    try {
+      await navigator.clipboard.writeText(formatReceiptForWhatsApp(tx));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const waUrl = buildWhatsAppUrl(formatReceiptForWhatsApp(tx));
+  const paidAmount = getPaidAmount(tx);
+  const remainingDebt = getRemainingDebt(tx);
+
   const defaultFooter = (
     <>
       <button type="button" className="chip" onClick={() => printViaRawBT(tx)}>
@@ -99,6 +118,18 @@ export default function ReceiptDetailModal({
                 : `Lunas · ${PAY_LABEL[tx.payment_method] ?? "Tunai"}`}
             </span>
           </div>
+          {tx.payment_status === "pending" && paidAmount > 0 && (
+            <>
+              <div className="flex justify-between text-[12px] text-[#2F7A45]">
+                <span>Sudah dibayar</span>
+                <span className="money font-semibold">{formatRupiah(paidAmount)}</span>
+              </div>
+              <div className="flex justify-between text-[12px] font-bold text-amber">
+                <span>Sisa hutang</span>
+                <span className="money">{formatRupiah(remainingDebt)}</span>
+              </div>
+            </>
+          )}
           {tx.payment_status === "paid" &&
             tx.payment_method === "tunai" &&
             tx.cash_received && (
@@ -117,6 +148,26 @@ export default function ReceiptDetailModal({
                 </div>
               </>
             )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            className="chip !min-h-[42px] justify-center !text-[12px]"
+            onClick={handleCopyWa}
+          >
+            {copied ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
+            <span>{copied ? "Tersalin" : "Salin struk WA"}</span>
+          </button>
+          <a
+            href={waUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="chip !min-h-[42px] justify-center !text-[12px]"
+          >
+            <ShareIcon size={15} />
+            <span>Kirim WA</span>
+          </a>
         </div>
       </div>
     </Modal>

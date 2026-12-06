@@ -3,11 +3,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Product, ProductFormData } from "@/types";
+import { Product, ProductFormData, StockLog } from "@/types";
 import { calculateMarginPercent, formatRupiah } from "@/utils/currency";
 import {
   formatDateForInput,
   formatDateShort,
+  formatDateTime,
   isExpired,
   isNearExpiry,
 } from "@/utils/date";
@@ -16,6 +17,7 @@ import CategoryDropdown from "@/components/ui/CategoryDropdown";
 import Toast from "@/components/ui/Toast";
 import {
   ChevronIcon,
+  HistoryIcon,
   PlusIcon,
   SearchIcon,
   TrashIcon,
@@ -24,6 +26,7 @@ import {
 
 interface ProductsClientProps {
   initialProducts: Product[];
+  initialStockLogs: StockLog[];
 }
 
 type StatusFilter = "all" | "critical" | "expiring";
@@ -208,9 +211,15 @@ function CategoryManagerInput({
   );
 }
 
-export default function ProductsClient({ initialProducts }: ProductsClientProps) {
+export default function ProductsClient({
+  initialProducts,
+  initialStockLogs,
+}: ProductsClientProps) {
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [stockLogs, setStockLogs] = useState<StockLog[]>(initialStockLogs);
+  const [logModalOpen, setLogModalOpen] = useState(false);
+  const [logProductFilter, setLogProductFilter] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [catFilter, setCatFilter] = useState("Semua");
@@ -449,6 +458,9 @@ export default function ProductsClient({ initialProducts }: ProductsClientProps)
       setProducts((prev) =>
         prev.map((p) => (p.id === restockProduct.id ? data.data : p))
       );
+      if (data.log) {
+        setStockLogs((prev) => [data.log, ...prev].slice(0, 50));
+      }
       showToast(
         restockMode === "koreksi"
           ? `${restockProduct.name} dikurangi ${qty} (sisa ${data.data.stock})`
@@ -497,6 +509,19 @@ export default function ProductsClient({ initialProducts }: ProductsClientProps)
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+
+          <button
+            type="button"
+            className="chip !min-h-[50px]"
+            onClick={() => {
+              setLogProductFilter(null);
+              setLogModalOpen(true);
+            }}
+            aria-label="Riwayat mutasi stok"
+          >
+            <HistoryIcon size={17} />
+            <span className="hidden min-[900px]:inline">Riwayat stok</span>
+          </button>
 
           <button
             type="button"
@@ -1050,7 +1075,105 @@ export default function ProductsClient({ initialProducts }: ProductsClientProps)
               <span>Stok akhir</span>
               <span className="money font-bold">{restockResult}</span>
             </div>
+
+            <button
+              type="button"
+              className="text-[12px] font-semibold text-blue hover:underline"
+              onClick={() => {
+                const pid = restockProduct.id;
+                setRestockProduct(null);
+                setLogProductFilter(pid);
+                setLogModalOpen(true);
+              }}
+            >
+              Lihat riwayat mutasi produk ini
+            </button>
           </form>
+        </Modal>
+      )}
+
+      {/* Modal Riwayat Mutasi Stok */}
+      {logModalOpen && (
+        <Modal
+          title="Riwayat Mutasi Stok"
+          subtitle={
+            logProductFilter
+              ? products.find((p) => p.id === logProductFilter)?.name || "Produk terpilih"
+              : "50 mutasi restock & koreksi terbaru"
+          }
+          large
+          onClose={() => setLogModalOpen(false)}
+          footer={
+            <button
+              type="button"
+              className="btn-lime !min-h-[44px]"
+              onClick={() => setLogModalOpen(false)}
+            >
+              Tutup
+            </button>
+          }
+        >
+          <div className="space-y-3">
+            {logProductFilter && (
+              <div className="flex items-center justify-between rounded-xl bg-ice px-3 py-2 text-[12px]">
+                <span className="font-semibold text-ink">
+                  Filter:{" "}
+                  {products.find((p) => p.id === logProductFilter)?.name || "Produk"}
+                </span>
+                <button
+                  type="button"
+                  className="font-bold text-blue hover:underline"
+                  onClick={() => setLogProductFilter(null)}
+                >
+                  Tampilkan semua
+                </button>
+              </div>
+            )}
+
+            {(() => {
+              const filteredLogs = logProductFilter
+                ? stockLogs.filter((l) => l.product_id === logProductFilter)
+                : stockLogs;
+              if (filteredLogs.length === 0) {
+                return (
+                  <p className="py-8 text-center text-[12.5px] text-mut">
+                    Belum ada riwayat mutasi stok tercatat.
+                  </p>
+                );
+              }
+              return (
+                <div className="max-h-[380px] divide-y divide-line overflow-y-auto rounded-2xl border border-line">
+                  {filteredLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[12.5px]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-ink">
+                          {log.product_name}
+                        </p>
+                        <p className="text-[11px] text-mut">
+                          {log.reason} · {formatDateTime(log.created_at)}
+                        </p>
+                      </div>
+                      <div className="flex-none text-right">
+                        <span
+                          className={`money block font-bold ${
+                            log.delta >= 0 ? "text-[#2F7A45]" : "text-danger"
+                          }`}
+                        >
+                          {log.delta >= 0 ? `+${log.delta}` : log.delta}
+                        </span>
+                        <span className="money text-[11px] text-mut">
+                          Sisa {log.stock_after}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
         </Modal>
       )}
     </div>

@@ -11,13 +11,37 @@ export default async function TransactionsPage() {
   if (!session.isLoggedIn) redirect("/login");
 
   try {
-    const products = await prisma.product.findMany({
-      where: { deleted_at: null },
-      orderBy: { name: "asc" },
-    });
+    const [products, buyerRows] = await Promise.all([
+      prisma.product.findMany({
+        where: { deleted_at: null },
+        orderBy: { name: "asc" },
+      }),
+      prisma.transaction.findMany({
+        where: { buyer_name: { not: null } },
+        select: { buyer_name: true },
+        distinct: ["buyer_name"],
+        orderBy: { created_at: "desc" },
+        take: 100,
+      }),
+    ]);
+
+    const seen = new Set<string>();
+    const buyerNames: string[] = [];
+    for (const row of buyerRows) {
+      const clean = row.buyer_name?.trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      buyerNames.push(clean);
+    }
+    buyerNames.sort((a, b) => a.localeCompare(b, "id"));
 
     return (
-      <TransactionsClient initialProducts={JSON.parse(JSON.stringify(products))} />
+      <TransactionsClient
+        initialProducts={JSON.parse(JSON.stringify(products))}
+        initialBuyerNames={buyerNames}
+      />
     );
   } catch (error) {
     console.error("Transactions DB error:", error);

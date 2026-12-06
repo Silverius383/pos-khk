@@ -23,7 +23,10 @@ export default async function ReportsPage() {
     const [transactions, expenses] = await Promise.all([
       prisma.transaction.findMany({
         where: { created_at: dateFilter },
-        include: { items: { orderBy: { product_name: "asc" } } },
+        include: {
+          items: { orderBy: { product_name: "asc" } },
+          debt_payments: { orderBy: { created_at: "asc" } },
+        },
         orderBy: { created_at: "desc" },
         take: 500,
       }),

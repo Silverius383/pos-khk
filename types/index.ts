@@ -48,6 +48,15 @@ export interface TransactionItem {
   profit: number;
 }
 
+export interface DebtPayment {
+  id: string;
+  transaction_id: string;
+  amount: number;
+  payment_method: PaymentMethod;
+  cash_received: number | null;
+  created_at: string;
+}
+
 export interface Transaction {
   id: string;
   total_amount: number;
@@ -57,6 +66,7 @@ export interface Transaction {
   cash_received: number | null;
   // ── Field baru ──────────────────────────────────────────────────────────────
   payment_status: PaymentStatus;
+  paid_amount?: number;
   paid_at: string | null;
   buyer_type: BuyerType;
   buyer_name: string | null;
@@ -64,6 +74,32 @@ export interface Transaction {
   // ────────────────────────────────────────────────────────────────────────────
   created_at: string;
   items: TransactionItem[];
+  debt_payments?: DebtPayment[];
+}
+
+export interface StockLog {
+  id: string;
+  product_id: string;
+  product_name: string;
+  delta: number;
+  stock_after: number;
+  reason: string;
+  created_at: string;
+}
+
+export interface DailyClosing {
+  id: string;
+  date: string;
+  opening_cash: number;
+  cash_sales: number;
+  debt_cash: number;
+  cash_expenses: number;
+  expected_cash: number;
+  actual_cash: number;
+  difference: number;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Expense {

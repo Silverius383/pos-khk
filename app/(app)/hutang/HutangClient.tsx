@@ -7,6 +7,7 @@ import { PaymentMethod, Transaction } from "@/types";
 import { formatRupiah } from "@/utils/currency";
 import { formatDateShort } from "@/utils/date";
 import { defaultDueDate, isOverdueDebt } from "@/lib/sku";
+import { getPaidAmount, getRemainingDebt } from "@/lib/debt";
 import LunasModal from "@/components/ui/LunasModal";
 import Toast from "@/components/ui/Toast";
 import { ClockIcon, CopyIcon } from "@/components/ui/Icons";
@@ -32,23 +33,24 @@ interface SettleTarget {
   totalAmount: number;
 }
 
-function groupByCustomer(list: Transaction[]): CustomerGroup[] {
+function groupByCustomer(list: Transaction[], useRemaining = true): CustomerGroup[] {
   const map = new Map<string, CustomerGroup>();
   for (const tx of list) {
     const displayName = tx.buyer_name?.trim() || "Tanpa Nama";
     const key = displayName.toLowerCase();
     const existing = map.get(key);
     const overdue = isOverdueDebt(tx);
+    const noteAmount = useRemaining ? getRemainingDebt(tx) : tx.total_amount;
     if (existing) {
       existing.notes.push(tx);
-      existing.total += tx.total_amount;
+      existing.total += noteAmount;
       existing.hasOverdue = existing.hasOverdue || overdue;
     } else {
       map.set(key, {
         key,
         name: displayName,
         notes: [tx],
-        total: tx.total_amount,
+        total: noteAmount,
         hasOverdue: overdue,
       });
     }
@@ -78,7 +80,7 @@ export default function HutangClient({
   };
 
   const activeTotal = useMemo(
-    () => pending.reduce((s, t) => s + t.total_amount, 0),
+    () => pending.reduce((s, t) => s + getRemainingDebt(t), 0),
     [pending]
   );
 
@@ -99,12 +101,12 @@ export default function HutangClient({
     return set.size;
   }, [pending]);
 
-  const activeGroups = useMemo(() => groupByCustomer(pending), [pending]);
+  const activeGroups = useMemo(() => groupByCustomer(pending, true), [pending]);
 
   const groups = useMemo<CustomerGroup[]>(() => {
     if (filter === "aktif") return activeGroups;
-    if (filter === "tempo") return groupByCustomer(overdueTxs);
-    return groupByCustomer(settled);
+    if (filter === "tempo") return groupByCustomer(overdueTxs, true);
+    return groupByCustomer(settled, false);
   }, [filter, activeGroups, overdueTxs, settled]);
 
   const urgentGroup = activeGroups[0] ?? null;
@@ -112,7 +114,7 @@ export default function HutangClient({
   const copyReminder = async (group: CustomerGroup) => {
     const lines = group.notes.map((n) => {
       const due = n.due_date ? new Date(n.due_date) : defaultDueDate(new Date(n.created_at));
-      return `- ${formatDateShort(n.created_at)} (${formatRupiah(n.total_amount)}, tempo ${formatDateShort(due)})`;
+      return `- ${formatDateShort(n.created_at)} (${formatRupiah(getRemainingDebt(n))}, tempo ${formatDateShort(due)})`;
     });
     const text = [
       `Halo ${group.name}, pengingat tagihan KHK Frozen Food sebesar ${formatRupiah(group.total)} untuk ${group.notes.length} nota:`,
@@ -130,7 +132,8 @@ export default function HutangClient({
 
   const handleConfirmSettle = async (
     method: PaymentMethod,
-    cashReceived?: number
+    cashReceived?: number,
+    payAmount?: number
   ) => {
     if (!settleTarget) return;
     setProcessing(true);
@@ -154,6 +157,7 @@ export default function HutangClient({
             body: JSON.stringify({
               payment_method: method,
               cash_received: cashReceived,
+              ...(payAmount ? { amount: payAmount } : {}),
             }),
           });
 
@@ -163,16 +167,36 @@ export default function HutangClient({
         return;
       }
 
-      const settledRows: Transaction[] = Array.isArray(data.data)
-        ? data.data
-        : [data.data];
-      const settledIds = new Set(settledRows.map((r) => r.id));
+      if (isBatch) {
+        const settledRows: Transaction[] = Array.isArray(data.data)
+          ? data.data
+          : [data.data];
+        const settledIds = new Set(settledRows.map((r) => r.id));
 
-      setPending((prev) => prev.filter((t) => !settledIds.has(t.id)));
-      setSettled((prev) => [...settledRows, ...prev]);
-      showToast(
-        `${settleTarget.customerName} lunas (${formatRupiah(settleTarget.totalAmount)})`
-      );
+        setPending((prev) => prev.filter((t) => !settledIds.has(t.id)));
+        setSettled((prev) => [...settledRows, ...prev]);
+        showToast(
+          `${settleTarget.customerName} lunas (${formatRupiah(settleTarget.totalAmount)})`
+        );
+      } else {
+        const updatedTx: Transaction = data.data;
+        if (updatedTx.payment_status === "paid") {
+          setPending((prev) => prev.filter((t) => t.id !== updatedTx.id));
+          setSettled((prev) => [updatedTx, ...prev]);
+          showToast(
+            `${settleTarget.customerName} lunas (${formatRupiah(settleTarget.totalAmount)})`
+          );
+        } else {
+          setPending((prev) =>
+            prev.map((t) => (t.id === updatedTx.id ? updatedTx : t))
+          );
+          showToast(
+            `Cicilan ${settleTarget.customerName} dicatat (sisa ${formatRupiah(
+              getRemainingDebt(updatedTx)
+            )})`
+          );
+        }
+      }
       setSettleTarget(null);
       router.refresh();
     } catch {
@@ -348,12 +372,18 @@ export default function HutangClient({
                                   Tempo {formatDateShort(due)}
                                 </span>
                               )}
+                              {!isLunasView && getPaidAmount(tx) > 0 && (
+                                <span className="ml-1.5 font-semibold text-[#2F7A45]">
+                                  · Dibayar {formatRupiah(getPaidAmount(tx))} dari{" "}
+                                  {formatRupiah(tx.total_amount)}
+                                </span>
+                              )}
                             </p>
                           </div>
 
                           <div className="flex items-center gap-2">
                             <span className="money text-[13px] font-bold text-ink">
-                              {formatRupiah(tx.total_amount)}
+                              {formatRupiah(isLunasView ? tx.total_amount : getRemainingDebt(tx))}
                             </span>
                             {!isLunasView && (
                               <button
@@ -364,7 +394,7 @@ export default function HutangClient({
                                   setSettleTarget({
                                     customerName: group.name,
                                     txs: [tx],
-                                    totalAmount: tx.total_amount,
+                                    totalAmount: getRemainingDebt(tx),
                                   });
                                 }}
                               >
@@ -413,11 +443,12 @@ export default function HutangClient({
         </div>
       </div>
 
-      {/* Modal Tandai Lunas */}
+      {/* Modal Tandai Lunas / Cicilan */}
       {settleTarget && (
         <LunasModal
           subtitle={`${settleTarget.customerName} · ${settleTarget.txs.length} nota`}
           totalAmount={settleTarget.totalAmount}
+          allowPartial={settleTarget.txs.length === 1}
           processing={processing}
           error={modalError}
           onConfirm={handleConfirmSettle}

@@ -32,7 +32,10 @@ export async function GET(request: NextRequest) {
 
     const transactions = await prisma.transaction.findMany({
       where,
-      include: { items: { orderBy: { product_name: "asc" } } },
+      include: {
+        items: { orderBy: { product_name: "asc" } },
+        debt_payments: { orderBy: { created_at: "asc" } },
+      },
       orderBy: { created_at: "desc" },
       take: limit,
     });
@@ -171,6 +174,7 @@ export async function POST(request: NextRequest) {
           payment_method:  method,
           cash_received:   method === "tunai" && cash_received > 0 ? cash_received : null,
           payment_status:  payStatus,
+          paid_amount:     payStatus === "paid" ? totalAmount : 0,
           paid_at:         payStatus === "paid" ? new Date() : null,
           buyer_type:      buyerType,
           buyer_name:      resolvedBuyerName,

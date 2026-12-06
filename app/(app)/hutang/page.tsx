@@ -17,7 +17,10 @@ export default async function HutangPage() {
     const [pendingTx, paidMonthCandidates] = await Promise.all([
       prisma.transaction.findMany({
         where: { payment_status: "pending" },
-        include: { items: { orderBy: { product_name: "asc" } } },
+        include: {
+          items: { orderBy: { product_name: "asc" } },
+          debt_payments: { orderBy: { created_at: "asc" } },
+        },
         orderBy: { created_at: "asc" },
       }),
       prisma.transaction.findMany({
@@ -25,7 +28,10 @@ export default async function HutangPage() {
           payment_status: "paid",
           paid_at: { gte: monthStart },
         },
-        include: { items: { orderBy: { product_name: "asc" } } },
+        include: {
+          items: { orderBy: { product_name: "asc" } },
+          debt_payments: { orderBy: { created_at: "asc" } },
+        },
         orderBy: { paid_at: "desc" },
         take: 200,
       }),
