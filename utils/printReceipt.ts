@@ -114,17 +114,16 @@ export function buildReceiptString(tx: Transaction): string {
       const change = tx.cash_received - tx.total_amount;
       s += E.BOLD_ON + row("Kembalian", formatRp(Math.abs(change))) + E.BOLD_OFF;
     }
+    s += divider();
   } else {
-    s += E.BOLD_ON + row("Status", "BELUM LUNAS") + E.BOLD_OFF;
     const paid = getPaidAmount(tx);
     const rem = getRemainingDebt(tx);
     if (paid > 0) {
       s += row("Sudah Bayar", formatRp(paid));
       s += E.BOLD_ON + row("Sisa", formatRp(rem)) + E.BOLD_OFF;
+      s += divider();
     }
   }
-
-  s += divider();
   s += E.ALIGN_CENTER;
   s += "Terima kasih sudah berbelanja di KHK Frozen Food" + E.LF;
   s += E.ALIGN_LEFT;

@@ -118,11 +118,19 @@ const bd = accumulatePaymentBreakdown([
 ]);
 assert.deepEqual(bd, { tunai: 10000, qris: 20000, transfer: 50000, hutang: 60000 });
 
-// Thermal receipt string for partial debt & paid tunai
+// Thermal receipt string for partial debt, full debt & paid tunai
 const pendingReceipt = buildReceiptString(sampleTx);
-assert.ok(pendingReceipt.includes("BELUM LUNAS"));
+assert.ok(!pendingReceipt.includes("BELUM LUNAS"));
 assert.ok(pendingReceipt.includes("Sudah Bayar"));
 assert.ok(pendingReceipt.includes("Sisa"));
+
+const unpaidReceipt = buildReceiptString({
+  ...sampleTx,
+  paid_amount: 0,
+});
+assert.ok(!unpaidReceipt.includes("BELUM LUNAS"));
+assert.ok(!unpaidReceipt.includes("Status"));
+assert.ok(!unpaidReceipt.includes("--------------------------------\n--------------------------------\n"));
 
 const paidReceipt = buildReceiptString({
   ...sampleTx,
