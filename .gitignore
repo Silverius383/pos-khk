@@ -40,3 +40,12 @@ next-env.d.ts
 # prisma
 prisma/*.db
 prisma/*.db-journal
+
+# local agent & design docs
+AGENTS.md
+.agents/
+DESIGN.md
+design/
+designv2.md
+qa-report-v2-frost.md
+v2-frost-handoff.md
