@@ -299,7 +299,8 @@ export default function ProductsClient({
   const categoryOptions = useMemo(() => {
     const map: Record<string, number> = {};
     for (const p of products) {
-      const cat = p.category || "Lainnya";
+      const cat = p.category.trim();
+      if (!cat || cat.toLowerCase() === "lainnya") continue;
       map[cat] = (map[cat] || 0) + 1;
     }
     return Object.entries(map)
@@ -311,7 +312,7 @@ export default function ProductsClient({
     const q = search.trim().toLowerCase();
     return [...products]
       .filter((p) => {
-        const cat = p.category || "Lainnya";
+        const cat = p.category.trim();
         if (catFilter !== "Semua" && cat !== catFilter) return false;
         if (statusFilter === "critical" && p.stock > p.min_stock) return false;
         if (

@@ -115,7 +115,8 @@ export default function TransactionsClient({
   const categoryOptions = useMemo(() => {
     const map: Record<string, number> = {};
     for (const p of products) {
-      const cat = p.category || "Lainnya";
+      const cat = p.category.trim();
+      if (!cat || cat.toLowerCase() === "lainnya") continue;
       map[cat] = (map[cat] || 0) + 1;
     }
     return Object.entries(map)
@@ -127,7 +128,7 @@ export default function TransactionsClient({
     const q = search.trim().toLowerCase();
     return products
       .filter((p) => {
-        const cat = p.category || "Lainnya";
+        const cat = p.category.trim();
         const matchCat = category === "Semua" || cat === category;
         if (!matchCat) return false;
         if (!q) return true;
